@@ -366,12 +366,14 @@ if (COACH) {
       ${ses&&miss.length?`<div class="q">Not sent yet (${miss.length})</div><div class="names">${miss.map(m=>`<span>${esc(m)}</span>`).join("")}</div><div class="row"><button class="sm" data-copy="${esc(miss.join(", "))}">Copy names</button></div>`:""}
       ${!ses?`<p class="note">No session for this day. <button class="sm" data-tab="plan">Make one →</button></p>`:""}</section>`;
     R.sort((a,b)=>(b.pain?.length?1:0)-(a.pain?.length?1:0) || (b.srpe??0)-(a.srpe??0));
-    return h + R.map(r => { const its = Object.entries(r.items||{});
+    const order = (ses?.blocks||[]).flatMap(b=>b.items.map(x=>x.code));
+    const pos = c => { const i = order.indexOf(c); return i < 0 ? 999 : i; };
+    return h + R.map(r => { const its = Object.entries(r.items||{}).sort((a,b)=>pos(a[0])-pos(b[0]));
       return `<details class="pc"><summary><span class="nm">${esc(r.player)}</span>${r.pain?.length?`<span class="pill" style="background:var(--bad)">Pain</span>`:""}${r.soreness!=null?`<span class="pill" style="background:${hue(r.soreness,10)}">Sore ${r.soreness}</span>`:""}${r.srpe!=null?`<span class="pill" style="background:${hue(r.srpe,10)}">RPE ${r.srpe}</span>`:""}${r.run?.rpe!=null?`<span class="pill" style="background:${hue(r.run.rpe,10)}">Run ${r.run.rpe}</span>`:""}</summary>
         ${r.pain?.length?`<div class="painl">Pain: ${esc(r.pain.join(", "))}</div>`:""}${r.note?`<div style="padding:6px 12px;font-size:14px">“${esc(r.note)}”</div>`:""}
         ${r.run?`<div style="padding:4px 12px;font-size:14px">Run: ${[r.run.option, r.run.speed&&r.run.speed+" km/h", r.run.hr&&r.run.hr+" bpm", r.run.rpe!=null&&"RPE "+r.run.rpe].filter(Boolean).map(esc).join(" · ")||"–"}</div>`:""}
         ${its.length?`<table class="tbl"><tr><th>Exercise</th><th>Target</th><th class="r">Done</th><th class="r">RIR</th></tr>${its.map(([c,x])=>`<tr><td>${esc(c)} ${esc(x.name)}</td><td>${esc(x.target||"")}</td><td class="r">${x.done!==undefined?(x.done?"✓":"–"):esc(x.text||"–")}</td><td class="r">${x.rir!=null?esc(x.rir):""}</td></tr>`).join("")}</table>`:""}
-        <div style="padding:6px 12px;font-size:12px;color:var(--mute)">Sent ${esc(r.sent)}</div></details>`; }).join("");
+        <div class="row" style="padding:0 12px 10px;align-items:center"><span style="font-size:12px;color:var(--mute);flex:1">Sent ${esc(r.sent)}</span><button class="sm" data-dellog="${esc(r.date+"_"+r.player)}">Delete answer</button></div></details>`; }).join("");
   }
   function week(){
     const days = Array.from({length:7},(_,i)=>shift(weekStart,i));
@@ -446,6 +448,7 @@ if (COACH) {
       P = edit(D.sessions[date]); dirty = false; return render(); }
     if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copied"); } catch(e) { toast("Select the text and copy it"); } return; }
     if (a==="seed") return seed(b);
+    if (b.dataset.dellog) { if (b.dataset.sure!=="1") { b.dataset.sure="1"; b.textContent="Tap again to delete"; return; } try { await fs.deleteDoc(fs.doc(db,"logs",b.dataset.dellog)); toast("Answer deleted"); } catch(e) { toast(e.message); } return; }
     if (a==="saveplayers") { const list=$("plist").value.split("\n").map(s=>s.trim()).filter(Boolean); await fs.setDoc(fs.doc(db,"meta","team"),{players:list},{merge:true}); return toast("Players saved"); }
     if (a==="savecoaches") { const list=$("clist").value.split(/[\n,]/).map(s=>s.trim().toLowerCase()).filter(Boolean); try { await fs.setDoc(fs.doc(db,"admin","coaches"),{emails:list}); coaches=list; toast("Coaches saved"); } catch(e){ toast(e.message); } return; }
     if (a==="save") return save();
