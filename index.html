@@ -197,7 +197,11 @@ function strip(date, weekStart, extra){
 
 /* ===================================== PLAYER ===================================== */
 if (!COACH) {
-  let me = ls.get("kt-player"), date = TODAY, weekStart = monday(TODAY), S = null, last = {}, sent = ls.get("kt-sent") || {}, lastUnsub = null;
+  /* personal link: ?p=Name&k=code (sent privately by the coach) */
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("p") && qs.get("k")) { ls.set("kt-me", { p: qs.get("p"), k: qs.get("k") }); history.replaceState(null, "", location.pathname); }
+  const ME = ls.get("kt-me") || {}, KEY = ME.k || "";
+  let me = ME.p || null, date = TODAY, weekStart = monday(TODAY), S = null, last = {}, sent = ls.get("kt-sent") || {}, lastUnsub = null;
   const key = () => `kt-draft-${date}-${me}`;
   const draft = () => S && ls.set(key(), S);
   function blank(ses){ const st = { sore:null, srpe:null, items:{}, run:{speed:"",hr:"",rpe:null,opt:null}, pain:{}, note:"" };
@@ -205,7 +209,7 @@ if (!COACH) {
     return st; }
   function loadState(){ const ses = D.sessions[date]; S = Object.assign(blank(ses), ls.get(key()) || {}); }
   function watchLast(){ if (lastUnsub) lastUnsub(); if (!me) return;
-    lastUnsub = fs.onSnapshot(fs.doc(db,"last",me), s => { last = (s.data()||{}).items || {}; if (S) render(); }, ()=>{}); }
+    lastUnsub = fs.onSnapshot(fs.doc(db,"last",`${me}_${KEY}`), s => { last = (s.data()||{}).items || {}; if (S) render(); }, ()=>{}); }
   const pReady = () => { if (!ready()) return; if (me && D.players.length && !D.players.includes(me)) me = null; loadState(); render(); };
   onReady.push(pReady); pReady();
   watchLast();
@@ -241,9 +245,9 @@ if (!COACH) {
     if (!ready()) return;
     const ses = D.sessions[date], lab = (ses&&ses.label) || D.schedule[date] || "";
     const isSent = d => sent[`${d}|${me}`] ? "sent" : "";
-    let h = `<header><div class="wrap"><div class="top">${CREST}<div class="k">${esc(nice(date))}${date===TODAY?" · today":""}</div>${me?`<button class="who" data-a="who">${esc(me)} ▾</button>`:""}</div>
+    let h = `<header><div class="wrap"><div class="top">${CREST}<div class="k">${esc(nice(date))}${date===TODAY?" · today":""}</div>${me?`<span class="who">${esc(me)}</span>`:""}</div>
       <h1>${ses?esc(ses.title):/off/i.test(lab)?"Day off":"No program yet"}</h1>${lab?`<span class="chip">${esc(lab)}</span>`:""}${strip(date,weekStart,me?isSent:null)}</div></header><main class="wrap">`;
-    if (!me) { $("app").innerHTML = h + `<section class="sec"><h2>Who are you?</h2><p class="sub">Pick once – your phone remembers.</p><div class="grid-p">${D.players.map(p=>`<button class="pchip" data-p="${esc(p)}">${esc(p)}</button>`).join("")}</div>${D.players.length?"":`<p class="note">The coach hasn’t added the team yet.</p>`}</section></main>`; return; }
+    if (!me) { $("app").innerHTML = h + `<section class="sec"><h2>Open your personal link</h2><p class="intro">Every player has their own link, so nobody else can send answers in your name. Ask the coach for yours and open it on this phone – after that this page remembers you.</p></section></main>`; return; }
     if (!ses) { $("app").innerHTML = h + `<section class="sec"><p class="intro">${/off/i.test(lab)?"Rest day – recover well.":"The coach hasn’t published this session yet. Pick another day above."}</p></section></main>`; return; }
     if (sent[`${date}|${me}`]) h += `<p class="note okn">Sent ${esc(sent[`${date}|${me}`])}. You can still change things and send again.</p>`;
     if (ses.intro) h += `<section class="sec"><p class="intro">${esc(ses.intro)}</p></section>`;
@@ -269,8 +273,6 @@ if (!COACH) {
 
   document.addEventListener("click", async ev => {
     const b = ev.target.closest("button"); if (!b || b.closest("#dlg")) return;
-    if (b.dataset.p) { me = b.dataset.p; ls.set("kt-player", me); watchLast(); loadState(); return render(); }
-    if (b.dataset.a === "who") return confirmSwitch();
     if (b.dataset.day) { date = b.dataset.day; loadState(); window.scrollTo(0,0); return render(); }
     if (b.dataset.wk) { weekStart = shift(weekStart, +b.dataset.wk); date = shift(date, +b.dataset.wk); loadState(); return render(); }
     if (b.id === "send") return send(b);
@@ -296,8 +298,7 @@ if (!COACH) {
     else return;
     rerenderEx(code);
   });
-  const confirmSwitch = () => { $("sheet").innerHTML = `<h2>Change player?</h2><p>You are filling in as <b>${esc(me)}</b>.</p><div class="btns"><button data-x="no">Cancel</button><button class="pri" data-x="yes">Change</button></div>`; $("dlg").classList.add("open"); };
-  $("dlg").addEventListener("click", ev => { const b = ev.target.closest("[data-x]"); if (ev.target.id==="dlg"||b) $("dlg").classList.remove("open"); if (b?.dataset.x==="yes") { me=null; ls.set("kt-player",null); render(); } });
+  $("dlg").addEventListener("click", ev => { const b = ev.target.closest("[data-x]"); if (ev.target.id==="dlg"||b) $("dlg").classList.remove("open"); });
   document.addEventListener("change", ev => { const t = ev.target; if (!S) return;
     if (t.id==="rspd") { S.run.speed=t.value.replace(",",".").trim(); return draft(); }
     if (t.id==="rhr") { S.run.hr=t.value.trim(); return draft(); }
@@ -318,17 +319,19 @@ if (!COACH) {
       if (txt) lastUp[x.name] = txt; }));
     const pain = Object.entries(S.pain).map(([k,v])=>k+(v!=="?"?` (${v.toLowerCase()})`:""));
     const now = new Date(), stamp = `${nice(iso(now))} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
-    const docv = { date, player:me, soreness:S.sore, srpe:S.srpe, items, pain, note:S.note.trim(), sent:stamp,
+    const docv = { date, player:me, key:KEY, soreness:S.sore, srpe:S.srpe, items, pain, note:S.note.trim(), sent:stamp,
       run: ses.run&&ses.run.on ? { speed:S.run.speed, hr:S.run.hr, rpe:S.run.rpe, option: S.run.opt!=null&&ses.run.options ? ses.run.options[S.run.opt] : "" } : null };
     btn.disabled = true; btn.textContent = "Sending…";
     const writes = [fs.setDoc(fs.doc(db,"logs",`${date}_${me}`), docv)];
-    if (Object.keys(lastUp).length) writes.push(fs.setDoc(fs.doc(db,"last",me), { items: lastUp }, { merge:true }));
+    if (Object.keys(lastUp).length) writes.push(fs.setDoc(fs.doc(db,"last",`${me}_${KEY}`), { items: lastUp, player: me, key: KEY }, { merge:true }));
     const timeout = new Promise(r=>setTimeout(()=>r("queued"),4000));
     try { const r = await Promise.race([Promise.all(writes), timeout]);
       sent[`${date}|${me}`] = stamp; ls.set("kt-sent", sent);
       $("sheet").innerHTML = `<h2>${r==="queued"?"Saved – sending when online":"Sent ✓"}</h2><p>Thanks, ${esc(me)}! The coach can see it now.</p><div class="btns"><button class="pri" data-x="ok">Close</button></div>`;
       $("dlg").classList.add("open"); render();
-    } catch(e) { toast("Couldn’t send: "+(e.message||e)); btn.disabled=false; btn.textContent="Send"; }
+    } catch(e) { const bad = /permission/i.test(e.code||e.message||"");
+      if (bad) { $("sheet").innerHTML = `<h2>Your link doesn’t work</h2><p>The coach may have made you a new link. Ask for it and open it on this phone.</p><div class="btns"><button class="pri" data-x="ok">OK</button></div>`; $("dlg").classList.add("open"); }
+      else toast("Couldn’t send: "+(e.message||e)); btn.disabled=false; btn.textContent="Send"; }
   }
 }
 
@@ -381,10 +384,17 @@ if (COACH) {
       ${D.players.map(p=>{ const v = days.map(d=>(logs[d]||[]).find(r=>r.player===p)); const n = v.filter(r=>r&&r.srpe!=null);
         return `<tr><td>${esc(p)}</td>${v.map(r=>`<td>${r&&r.srpe!=null?`<span class="cell ${r.pain?.length?"p":""}" style="background:${hue(r.srpe,10)}">${r.srpe}</span>`:"·"}</td>`).join("")}<td><b>${n.length?(n.reduce((a,r)=>a+r.srpe,0)/n.length).toFixed(1):""}</b></td></tr>`; }).join("")}</table></div></section>`;
   }
-  function team(){
+  let keys = null;
+  async function loadKeys(){ try { const q = await fs.getDocs(fs.collection(db,"keys")); keys = {}; q.forEach(d => keys[d.id] = d.data().code); } catch(e) { keys = {}; toast(e.message); } if (tab==="team") render(); }
+  const newCode = () => { const a = new Uint8Array(9); crypto.getRandomValues(a); return Array.from(a, x => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join(""); };
+  const linkFor = p => `${location.origin}${location.pathname}?p=${encodeURIComponent(p)}&k=${keys[p]}`;
+  function team(){ if (keys === null) loadKeys();
     const url = location.href.split("#")[0];
     return `<section class="sec"><h2>Links</h2><div class="q">Players</div><input class="inp" readonly value="${esc(url)}" onclick="this.select()"><div class="row"><button class="sm" data-copy="${esc(url)}">Copy player link</button></div>
       <div class="q">Coaches</div><input class="inp" readonly value="${esc(url)}#coach" onclick="this.select()"><div class="row"><button class="sm" data-copy="${esc(url)}#coach">Copy coach link</button></div></section>
+      <section class="sec"><h2>Personal links for players</h2><p class="sub">Each player gets their own link – send it to them privately (WhatsApp/SMS). Nobody can send answers in someone else’s name. If a link leaks, tap New link and send the new one.</p>
+        ${keys===null?`<p class="center" style="padding:16px">Loading…</p>`:`${D.players.some(p=>!keys[p])?`<div class="row"><button class="go dark" data-a="mkkeys">Create links for everyone</button></div>`:""}
+        ${D.players.map(p=>`<div class="row" style="align-items:center;border-top:1px solid var(--line);padding-top:8px"><b style="flex:1;min-width:110px">${esc(p)}</b>${keys[p]?`<button class="sm" data-share="${esc(p)}">Send link</button><button class="sm" data-rekey="${esc(p)}">New link</button>`:`<span class="sub" style="margin:0">no link yet</span>`}</div>`).join("")}`}</section>
       <section class="sec"><h2>Players</h2><p class="sub">One name per line – this is the list players pick from.</p><textarea id="plist" rows="10">${esc(D.players.join("\n"))}</textarea><div class="row"><button class="go dark" data-a="saveplayers">Save players</button></div></section>
       <section class="sec"><h2>Coaches</h2><p class="sub">Google accounts that can open this coach view (one per line). ${esc(OWNER)} always has access.</p><textarea id="clist" rows="3">${esc(coaches.join("\n"))}</textarea><div class="row"><button class="go dark" data-a="savecoaches">Save coaches</button></div></section>
       ${Object.keys(D.sessions).length?"":`<section class="sec"><h2>Start</h2><p class="sub">Load the off-season plan (weeks 3–8 calendar, week 5 sessions with each player’s weights and running speeds).</p><button class="go" data-a="seed">Load off-season plan</button></section>`}`;
@@ -448,6 +458,11 @@ if (COACH) {
       P = edit(D.sessions[date]); dirty = false; return render(); }
     if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copied"); } catch(e) { toast("Select the text and copy it"); } return; }
     if (a==="seed") return seed(b);
+    if (a==="mkkeys") { b.disabled = true; const wb = fs.writeBatch(db); D.players.filter(p=>!keys[p]).forEach(p => { keys[p] = newCode(); wb.set(fs.doc(db,"keys",p), { code: keys[p] }); }); try { await wb.commit(); toast("Links created"); } catch(e) { toast(e.message); } return render(); }
+    if (b.dataset.rekey) { const p = b.dataset.rekey; if (b.dataset.sure!=="1") { b.dataset.sure="1"; b.textContent="Tap again – old link stops working"; return; } keys[p] = newCode(); try { await fs.setDoc(fs.doc(db,"keys",p), { code: keys[p] }); toast(`New link for ${p} – send it to them`); } catch(e) { toast(e.message); } return render(); }
+    if (b.dataset.share) { const p = b.dataset.share, url = linkFor(p), text = `Hi ${p}! Your personal Kalju training link (don’t share it): ${url}`;
+      if (navigator.share) { try { await navigator.share({ text }); return; } catch(e) { if (e.name === "AbortError") return; } }
+      try { await navigator.clipboard.writeText(text); toast(`Link for ${p} copied – paste it to them`); } catch(e) { $("sheet").innerHTML = `<h2>Link for ${esc(p)}</h2><textarea rows="4" onclick="this.select()">${esc(text)}</textarea><div class="btns"><button class="pri" data-x="close">Close</button></div>`; $("dlg").classList.add("open"); } return; }
     if (b.dataset.dellog) { if (b.dataset.sure!=="1") { b.dataset.sure="1"; b.textContent="Tap again to delete"; return; } try { await fs.deleteDoc(fs.doc(db,"logs",b.dataset.dellog)); toast("Answer deleted"); } catch(e) { toast(e.message); } return; }
     if (a==="saveplayers") { const list=$("plist").value.split("\n").map(s=>s.trim()).filter(Boolean); await fs.setDoc(fs.doc(db,"meta","team"),{players:list},{merge:true}); return toast("Players saved"); }
     if (a==="savecoaches") { const list=$("clist").value.split(/[\n,]/).map(s=>s.trim().toLowerCase()).filter(Boolean); try { await fs.setDoc(fs.doc(db,"admin","coaches"),{emails:list}); coaches=list; toast("Coaches saved"); } catch(e){ toast(e.message); } return; }
