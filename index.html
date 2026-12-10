@@ -443,7 +443,8 @@ if (COACH) {
     if (g==="clear") document.querySelectorAll("[data-gp]").forEach(i=>i.value="");
     if (g==="ok") { const m={}; document.querySelectorAll("[data-gp]").forEach(i=>{ if(i.value.trim()) m[i.dataset.gp]=i.value.trim(); }); grid.cb(m); mark(); $("dlg").classList.remove("open"); render(); }
     if (g==="cancel"||b.dataset.x) $("dlg").classList.remove("open");
-    if (b.dataset.imp==="publish") publishImport(b); });
+    if (b.dataset.imp==="publish") publishImport(b);
+    if (b.dataset.signout) { $("dlg").classList.remove("open"); au.signOut(auth).then(() => toast("Signed out")); } });
 
   async function save(){
     if (!P.title.trim()) { toast("Add a title"); return; }
@@ -455,7 +456,7 @@ if (COACH) {
     const b = ev.target.closest("button"); if (!b || b.closest("#dlg")) return;
     const a = b.dataset.a;
     if (a==="in") return signin();
-    if (a==="out") { await au.signOut(auth); return; }
+    if (a==="out") { $("sheet").innerHTML = `<h2>Signed in</h2><p class="sub">${esc(user.email)}</p><p class="sub">You stay signed in on this device until you sign out.</p><div class="btns"><button data-x="close">Close</button><button class="pri" data-signout="1">Sign out</button></div>`; $("dlg").classList.add("open"); return; }
     if (b.dataset.tab) { tab = b.dataset.tab; return render(); }
     if (b.dataset.day || b.dataset.wk) {
       if (dirty && !confirm2()) return;
