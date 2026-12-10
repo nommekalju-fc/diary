@@ -385,17 +385,34 @@ if (COACH) {
         return `<tr><td>${esc(p)}</td>${v.map(r=>`<td>${r&&r.srpe!=null?`<span class="cell ${r.pain?.length?"p":""}" style="background:${hue(r.srpe,10)}">${r.srpe}</span>`:"·"}</td>`).join("")}<td><b>${n.length?(n.reduce((a,r)=>a+r.srpe,0)/n.length).toFixed(1):""}</b></td></tr>`; }).join("")}</table></div></section>`;
   }
   let keys = null;
+  /* Save the team list and keep personal links in step: new player → new link, removed player → link off */
+  async function setPlayers(raw, btn, added){
+    const list = []; for (const x of raw.map(s => String(s).trim().replace(/\s+/g," ")).filter(Boolean)) if (!list.some(p => p.toLowerCase() === x.toLowerCase())) list.push(x);
+    const bad = list.find(p => /[\/]/.test(p) || p === "." || p === ".." || p.length > 60); if (bad) return toast(`“${bad}” – names can’t contain /`);
+    if (btn) btn.disabled = true;
+    try {
+      if (keys === null) await loadKeys();
+      const wb = fs.writeBatch(db), made = [], gone = D.players.filter(p => !list.includes(p));
+      list.filter(p => !keys[p]).forEach(p => { keys[p] = newCode(); made.push(p); wb.set(fs.doc(db,"keys",p), { code: keys[p] }); });
+      gone.forEach(p => { if (keys[p]) { wb.delete(fs.doc(db,"keys",p)); delete keys[p]; } });
+      wb.set(fs.doc(db,"meta","team"), { players: list }, { merge: true });
+      await wb.commit(); D.players = list; keep();
+      toast(added ? `${added} added – tap Send to give them their link` : `Players saved${made.length?` · ${made.length} new link${made.length>1?"s":""}`:""}${gone.length?` · ${gone.length} removed`:""}`);
+    } catch(e) { toast("Couldn’t save: " + e.message); }
+    if (btn) btn.disabled = false; render();
+  }
+
   async function loadKeys(){ try { const q = await fs.getDocs(fs.collection(db,"keys")); keys = {}; q.forEach(d => keys[d.id] = d.data().code); } catch(e) { keys = {}; toast(e.message); } if (tab==="team") render(); }
   const newCode = () => { const a = new Uint8Array(9); crypto.getRandomValues(a); return Array.from(a, x => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join(""); };
   const linkFor = p => `${location.origin}${location.pathname}?p=${encodeURIComponent(p)}&k=${keys[p]}`;
   function team(){ if (keys === null) loadKeys();
     const url = location.href.split("#")[0];
-    return `<section class="sec"><h2>Links</h2><div class="q">Players</div><input class="inp" readonly value="${esc(url)}" onclick="this.select()"><div class="row"><button class="sm" data-copy="${esc(url)}">Copy player link</button></div>
-      <div class="q">Coaches</div><input class="inp" readonly value="${esc(url)}#coach" onclick="this.select()"><div class="row"><button class="sm" data-copy="${esc(url)}#coach">Copy coach link</button></div></section>
-      <section class="sec"><h2>Personal links for players</h2><p class="sub">Each player gets their own link – send it to them privately (WhatsApp/SMS). Nobody can send answers in someone else’s name. If a link leaks, tap New link and send the new one.</p>
+    return `<section class="sec"><h2>Coach link</h2><input class="inp" readonly value="${esc(url)}#coach" onclick="this.select()"><div class="row"><button class="sm" data-copy="${esc(url)}#coach">Copy coach link</button></div></section>
+      <section class="sec"><h2>Players & personal links</h2><p class="sub">Each player gets their own link – send it to them privately (WhatsApp/SMS). Nobody can send answers in someone else’s name. A new player gets a link automatically. Removing a player switches their link off (their old answers stay). ↻ = new link if one leaks.</p>
+        <div class="row" style="margin-top:0"><input class="inp" id="newp" placeholder="New player – surname" style="flex:1" aria-label="New player name"><button class="go dark" data-a="addp" style="width:auto;padding:0 18px">Add</button></div>
         ${keys===null?`<p class="center" style="padding:16px">Loading…</p>`:`${D.players.some(p=>!keys[p])?`<div class="row"><button class="go dark" data-a="mkkeys">Create links for everyone</button></div>`:`<div class="row"><button class="go dark" data-a="copyall">Copy all links</button></div>`}
-        ${D.players.map(p=>`<div class="row" style="align-items:center;border-top:1px solid var(--line);padding-top:8px"><b style="flex:1;min-width:110px">${esc(p)}</b>${keys[p]?`<button class="sm" data-copy="${esc(linkFor(p))}">Copy link</button><button class="sm" data-share="${esc(p)}">Send link</button><button class="sm" data-rekey="${esc(p)}">New link</button>`:`<span class="sub" style="margin:0">no link yet</span>`}</div>`).join("")}`}</section>
-      <section class="sec"><h2>Players</h2><p class="sub">One name per line – this is the list players pick from.</p><textarea id="plist" rows="10">${esc(D.players.join("\n"))}</textarea><div class="row"><button class="go dark" data-a="saveplayers">Save players</button></div></section>
+        ${D.players.map(p=>`<div class="row" style="align-items:center;border-top:1px solid var(--line);padding-top:8px;gap:6px;flex-wrap:nowrap"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p)}</b>${keys[p]?`<button class="sm" data-copy="${esc(linkFor(p))}">Copy</button><button class="sm" data-share="${esc(p)}">Send</button><button class="sm" data-rekey="${esc(p)}" title="New link" aria-label="New link for ${esc(p)}">↻</button>`:`<span class="sub" style="margin:0">no link</span>`}<button class="sm" data-rmp="${esc(p)}" title="Remove" aria-label="Remove ${esc(p)}">✕</button></div>`).join("")}`}</section>
+      <details class="sec"><summary><b>Edit the whole list at once</b></summary><p class="sub">One name per line. New names get a link automatically; names you delete lose their link.</p><textarea id="plist" rows="10">${esc(D.players.join("\n"))}</textarea><div class="row"><button class="go dark" data-a="saveplayers">Save players</button></div></details>
       <section class="sec"><h2>Coaches</h2><p class="sub">Google accounts that can open this coach view (one per line). ${esc(OWNER)} always has access.</p><textarea id="clist" rows="3">${esc(coaches.join("\n"))}</textarea><div class="row"><button class="go dark" data-a="savecoaches">Save coaches</button></div></section>
       ${Object.keys(D.sessions).length?"":`<section class="sec"><h2>Start</h2><p class="sub">Load the off-season plan (weeks 3–8 calendar, week 5 sessions with each player’s weights and running speeds).</p><button class="go" data-a="seed">Load off-season plan</button></section>`}`;
   }
@@ -467,12 +484,17 @@ if (COACH) {
     if (a==="readpdf") return readPdf(b);
     if (a==="copyall") { const txt = D.players.filter(p=>keys[p]).map(p=>`${p}: ${linkFor(p)}`).join("\n"); try { await navigator.clipboard.writeText(txt); toast("All links copied – paste them where you need"); } catch(e) { prompt("Copy the links:", txt); } return; }
     if (a==="mkkeys") { b.disabled = true; const wb = fs.writeBatch(db); D.players.filter(p=>!keys[p]).forEach(p => { keys[p] = newCode(); wb.set(fs.doc(db,"keys",p), { code: keys[p] }); }); try { await wb.commit(); toast("Links created"); } catch(e) { toast(e.message); } return render(); }
-    if (b.dataset.rekey) { const p = b.dataset.rekey; if (b.dataset.sure!=="1") { b.dataset.sure="1"; b.textContent="Tap again – old link stops working"; return; } keys[p] = newCode(); try { await fs.setDoc(fs.doc(db,"keys",p), { code: keys[p] }); toast(`New link for ${p} – send it to them`); } catch(e) { toast(e.message); } return render(); }
+    if (b.dataset.rekey) { const p = b.dataset.rekey; if (b.dataset.sure!=="1") { b.dataset.sure="1"; b.textContent="Sure? Old link stops"; return; } keys[p] = newCode(); try { await fs.setDoc(fs.doc(db,"keys",p), { code: keys[p] }); toast(`New link for ${p} – send it to them`); } catch(e) { toast(e.message); } return render(); }
     if (b.dataset.share) { const p = b.dataset.share, url = linkFor(p), text = `Hi ${p}! Your personal Kalju training link (don’t share it): ${url}`;
       if (navigator.share) { try { await navigator.share({ text }); return; } catch(e) { if (e.name === "AbortError") return; } }
       try { await navigator.clipboard.writeText(text); toast(`Link for ${p} copied – paste it to them`); } catch(e) { $("sheet").innerHTML = `<h2>Link for ${esc(p)}</h2><textarea rows="4" onclick="this.select()">${esc(text)}</textarea><div class="btns"><button class="pri" data-x="close">Close</button></div>`; $("dlg").classList.add("open"); } return; }
     if (b.dataset.dellog) { if (b.dataset.sure!=="1") { b.dataset.sure="1"; b.textContent="Tap again to delete"; return; } try { await fs.deleteDoc(fs.doc(db,"logs",b.dataset.dellog)); toast("Answer deleted"); } catch(e) { toast(e.message); } return; }
-    if (a==="saveplayers") { const list=$("plist").value.split("\n").map(s=>s.trim()).filter(Boolean); await fs.setDoc(fs.doc(db,"meta","team"),{players:list},{merge:true}); return toast("Players saved"); }
+    if (a==="saveplayers") return setPlayers($("plist").value.split("\n"), b);
+    if (a==="addp") { const n = $("newp").value.trim(); if (!n) return toast("Type the player’s name");
+      if (D.players.some(p => p.toLowerCase() === n.toLowerCase())) return toast(`${n} is already in the team`);
+      return setPlayers([...D.players, n], b, n); }
+    if (b.dataset.rmp) { const p = b.dataset.rmp; if (b.dataset.sure!=="1") { b.dataset.sure="1"; b.textContent="Remove?"; return; }
+      return setPlayers(D.players.filter(x => x !== p), b); }
     if (a==="savecoaches") { const list=$("clist").value.split(/[\n,]/).map(s=>s.trim().toLowerCase()).filter(Boolean); try { await fs.setDoc(fs.doc(db,"admin","coaches"),{emails:list}); coaches=list; toast("Coaches saved"); } catch(e){ toast(e.message); } return; }
     if (a==="save") return save();
     if (a==="del") { if (b.dataset.sure!=="1") { b.dataset.sure="1"; b.textContent="Tap again to delete"; return; } await fs.deleteDoc(fs.doc(db,"sessions",date)); P = edit(null); dirty=false; toast("Deleted"); return render(); }
