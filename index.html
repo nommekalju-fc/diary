@@ -518,32 +518,49 @@ Rules:
 - targets: from the per-player weight tables (often images) for that date – match each table column to the session's exercise; one entry per player row; copy the value exactly ("120-125"). Leave out when there is no table.
 - run: the conditioning part (running or bike). rows: one string per table row, cells joined with " | ". speeds: the per-player speed table for that date (include metres when given, e.g. "16.1 · 810 m"). options: choices like "Option 1 – easy spin" if the player has to pick; bike true for bike sessions. If there is no conditioning: {"on":false}.
 - Never invent numbers. Keep the PDF's wording (English).`;
+  async function askAI(aim, ai, b64, prompt){
+    const parts = [{ inlineData: { mimeType: "application/pdf", data: b64 } }, { text: prompt }];
+    const tries = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-flash-lite"]; let err;
+    for (let i = 0; i < tries.length; i++) {
+      if (i) await new Promise(r => setTimeout(r, i * 4000));
+      try { const res = await aim.getGenerativeModel(ai, { model: tries[i], generationConfig: { responseMimeType: "application/json", temperature: 0 } }, { timeout: 300000 }).generateContent(parts);
+        return JSON.parse(res.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g, "")); }
+      catch(e) { err = e; console.warn(tries[i], e); if (!/overloaded|429|503|500|abort|timeout|JSON/i.test(String(e.message))) break; } }
+    throw err;
+  }
   async function readPdf(btn){
     const f = $("pdf").files[0]; if (!f) return toast("Choose the PDF first");
     if (f.size > 18e6) return toast("The PDF is too big (max 18 MB)");
     const from = $("impfrom").value, to = $("impto").value; if (!from || !to || to < from) return toast("Check the dates");
-    btn.disabled = true; let sec = 0; const tick = setInterval(()=>{ btn.textContent = `Reading the PDF… ${++sec}s`; }, 1000);
+    btn.disabled = true; let sec = 0, done = 0, total = 1; const tick = setInterval(()=>{ btn.textContent = `Reading the PDF… ${total>1?`${done}/${total} · `:""}${++sec}s`; }, 1000);
     try {
-      const pick = await pickPages(new Uint8Array(await f.arrayBuffer()), from, to);
-      if (!pick.found) { IMP = { sessions: [], schedule: {}, unknown: [], note: "The PDF has no sessions written for these dates yet." }; showImport(); return; }
-      const b64 = pick.b64;
+      const bytes = new Uint8Array(await f.arrayBuffer());
       const aim = await import(`${base}/firebase-ai.js`);
       const ai = aim.getAI(app, { backend: new aim.GoogleAIBackend() });
-      const parts = [{ inlineData: { mimeType: "application/pdf", data: b64 } }, { text: PROMPT(from, to) }];
-      let res, err;
-      const tries = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
-      for (let i = 0; i < tries.length && !res; i++) {
-        if (i) await new Promise(r => setTimeout(r, i * 5000));
-        try { res = await aim.getGenerativeModel(ai, { model: tries[i], generationConfig: { responseMimeType: "application/json", temperature: 0 } }, { timeout: 300000 }).generateContent(parts); }
-        catch(e) { err = e; console.warn(tries[i], e); if (!/overloaded|429|503|500|abort|timeout/i.test(String(e.message))) break; } }
-      if (!res) throw err;
-      const txt = res.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
-      IMP = normalize(JSON.parse(txt), from, to); showImport();
+      const plan = await pickPages(bytes, from, to);
+      let jobs;
+      if (!plan) jobs = [ { b64: toB64(bytes), prompt: PROMPT(from, to) } ];          // couldn't split – send everything
+      else {
+        const dates = Object.keys(plan.groups);
+        if (!dates.length) { IMP = { sessions: [], schedule: {}, unknown: [], note: "The PDF has no sessions written for these dates yet." }; showImport(); return; }
+        jobs = await Promise.all(dates.map(async d => ({ b64: await plan.cut(plan.groups[d]), prompt: PROMPT(d, d) })));
+        if (plan.cal.length) jobs.push({ b64: await plan.cut(plan.cal), prompt: PROMPT(from, to) });
+      }
+      total = jobs.length;
+      const out = await Promise.allSettled(jobs.map(j => askAI(aim, ai, j.b64, j.prompt).finally(() => done++)));
+      const ok = out.filter(r => r.status === "fulfilled").map(r => r.value);
+      if (!ok.length) throw out[0].reason;
+      const merged = { sessions: ok.flatMap(r => r.sessions || []), schedule: ok.flatMap(r => r.schedule || []) };
+      const seen = new Set(); merged.sessions = merged.sessions.filter(x => x && !seen.has(x.date) && seen.add(x.date));
+      IMP = normalize(merged, from, to);
+      const failed = out.length - ok.length; if (failed) IMP.note2 = `${failed} part${failed>1?"s":""} of the PDF could not be read (Google AI busy) – try again for the missing days.`;
+      window.__imp = IMP; showImport();
     } catch(e) { console.error(e); toast("Couldn’t read the PDF: " + (e.message || e)); }
     clearInterval(tick); btn.disabled = false; btn.textContent = "Read PDF";
   }
+  const toB64 = bytes => { let bin = ""; for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768)); return btoa(bin); };
 
-  /* Send only the PDF pages that belong to the chosen dates (+ the calendar page) – much faster */
+  /* Find which pages belong to which date, so each day is read separately (faster, in parallel) */
   async function pickPages(bytes, from, to){
     try {
       const pdfjs = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs");
@@ -551,25 +568,23 @@ Rules:
       const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
       const y0 = +from.slice(0,4), ref = new Date(from);
       const toISO = (d,m) => { let best = null; for (const y of [y0-1,y0,y0+1]) { const x = new Date(`${y}-${m}-${d}`); if (!best || Math.abs(x-ref) < Math.abs(best-ref)) best = x; } return best.toISOString().slice(0,10); };
-      const keep = [], cal = []; let prev = false, found = false;
+      const pages = [], cal = [];
       for (let i = 1; i <= doc.numPages; i++) {
         const txt = (await (await doc.getPage(i)).getTextContent()).items.map(t => t.str).join(" ");
-        const ds = [...txt.matchAll(/\b(\d{2})\.(\d{2})\b/g)].filter(m => +m[1] <= 31 && +m[2] <= 12).map(m => toISO(m[1], m[2]));
-        if (new Set(ds).size > 8) { if (ds.some(d => d >= from && d <= to)) cal.push(i-1); continue; }   // calendar overview
-        const inR = ds.length ? ds.some(d => d >= from && d <= to) : prev;
-        if (inR) { keep.push(i-1); if (ds.length) found = true; }
-        prev = inR;
+        const ds = [...new Set([...txt.matchAll(/\b(\d{2})\.(\d{2})\b/g)].filter(m => +m[1] <= 31 && +m[2] <= 12).map(m => toISO(m[1], m[2])))];
+        if (ds.length > 8) { if (ds.some(d => d >= from && d <= to)) cal.push(i-1); pages.push(null); } else pages.push(ds);
       }
-      if (!found) return { found: false };
+      const groups = {};
+      pages.forEach((ds, k) => { if (!ds) return; ds.filter(d => d >= from && d <= to).forEach(d => {
+        const g = groups[d] = groups[d] || new Set(); g.add(k);
+        for (let b = k-1; b >= 0 && pages[b] && !pages[b].length; b--) g.add(b);              // undated pages just before (tables)
+        for (let a = k+1; a < pages.length && pages[a] && !pages[a].length; a++) g.add(a); }); });  // and just after
+      Object.keys(groups).forEach(d => groups[d] = [...groups[d]].sort((a,b)=>a-b));
       const { PDFDocument } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm");
-      const src = await PDFDocument.load(bytes), out = await PDFDocument.create();
-      (await out.copyPages(src, [...cal, ...keep])).forEach(pg => out.addPage(pg));
-      return { found: true, b64: await out.saveAsBase64() };
-    } catch(e) {   // if trimming fails, send the whole PDF
-      console.warn("page pick failed", e);
-      let bin = ""; for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
-      return { found: true, b64: btoa(bin) };
-    }
+      const src = await PDFDocument.load(bytes);
+      const cut = async idx => { const out = await PDFDocument.create(); (await out.copyPages(src, idx)).forEach(pg => out.addPage(pg)); return out.saveAsBase64(); };
+      return { groups, cal, cut };
+    } catch(e) { console.warn("page split failed", e); return null; }
   }
   function normalize(j, from, to){
     const unknown = new Set(), ok = d => /^\d{4}-\d{2}-\d{2}$/.test(d||"") && d >= from && d <= to;
@@ -595,6 +610,7 @@ Rules:
         return `<label class="row" style="align-items:flex-start;border-top:1px solid var(--line);padding-top:8px;gap:10px"><input type="checkbox" data-impi="${i}" checked style="width:22px;height:22px;margin-top:2px">
           <span style="flex:1"><b>${esc(nice(s.date))} – ${esc(s.data.title)}</b><br><span class="sub" style="margin:0">${it.length} exercises · ${tg} with player weights${s.data.run.on?` · conditioning${sp?` with ${sp} player speeds`:""}`:""}${D.sessions[s.date]?` · <b style="color:var(--acc)">replaces the current plan</b>`:""}</span></span></label>`; }).join("")}
       ${Object.keys(IMP.schedule).length?`<p class="sub" style="margin-top:10px">Calendar: ${Object.entries(IMP.schedule).map(([d,l])=>`${esc(nice(d))} ${esc(l)}`).join(" · ")}</p>`:""}
+      ${IMP.note2?`<p class="warn" style="margin-top:8px">${esc(IMP.note2)}</p>`:""}
       ${IMP.unknown.length?`<p class="warn" style="margin-top:8px">Names not in the team list (skipped): ${esc(IMP.unknown.join(", "))}. Add them under Team & links if they are players.</p>`:""}
       <div class="btns"><button data-x="close">Cancel</button>${S2.length?`<button class="pri" data-imp="publish">Publish</button>`:""}</div>`;
     $("dlg").classList.add("open");
