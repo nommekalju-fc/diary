@@ -174,16 +174,19 @@ if (!FB.apiKey || /PASTE/.test(FB.apiKey)) { $("app").innerHTML = `<div class="c
 
 const [{ initializeApp }, fs] = await Promise.all([import(`${base}/firebase-app.js`), import(`${base}/firebase-firestore.js`)]);
 const app = initializeApp(FB);
-let db; try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); } catch(e) { db = fs.getFirestore(app); }
+const db = fs.getFirestore(app);
 const D = { sessions:{}, players:[], schedule:{}, ready:{s:false,m:false} };
+/* instant start: last known plan from this phone, then live data replaces it */
+const C0 = ls.get("kt-cache"); if (C0 && C0.s) { D.sessions = C0.s; D.players = C0.p || []; D.schedule = C0.sc || {}; D.ready = {s:true,m:true}; }
+const keep = () => ls.set("kt-cache", { s:D.sessions, p:D.players, sc:D.schedule });
 const COACH = location.hash === "#coach";
 addEventListener("hashchange", () => location.reload());
 
 /* shared data: sessions + team (cached on the phone, live updates) */
 const onReady = [];
 const ready = () => D.ready.s && D.ready.m;
-fs.onSnapshot(fs.collection(db,"sessions"), s => { D.sessions = {}; s.forEach(d => D.sessions[d.id] = d.data()); D.ready.s = true; onReady.forEach(f=>f()); }, e => fail(e));
-fs.onSnapshot(fs.doc(db,"meta","team"), s => { const v = s.data() || {}; D.players = v.players || []; D.schedule = v.schedule || {}; D.ready.m = true; onReady.forEach(f=>f()); }, e => fail(e));
+fs.onSnapshot(fs.collection(db,"sessions"), s => { D.sessions = {}; s.forEach(d => D.sessions[d.id] = d.data()); D.ready.s = true; keep(); onReady.forEach(f=>f()); }, e => fail(e));
+fs.onSnapshot(fs.doc(db,"meta","team"), s => { const v = s.data() || {}; D.players = v.players || []; D.schedule = v.schedule || {}; D.ready.m = true; keep(); onReady.forEach(f=>f()); }, e => fail(e));
 function fail(e){ console.error(e); $("app").innerHTML = `<div class="center"><p class="warn">${esc(e.message||e)}</p><button class="sm" onclick="location.reload()">Try again</button></div>`; }
 
 function strip(date, weekStart, extra){
@@ -203,7 +206,8 @@ if (!COACH) {
   function loadState(){ const ses = D.sessions[date]; S = Object.assign(blank(ses), ls.get(key()) || {}); }
   function watchLast(){ if (lastUnsub) lastUnsub(); if (!me) return;
     lastUnsub = fs.onSnapshot(fs.doc(db,"last",me), s => { last = (s.data()||{}).items || {}; if (S) render(); }, ()=>{}); }
-  onReady.push(() => { if (!ready()) return; if (me && D.players.length && !D.players.includes(me)) me = null; loadState(); render(); });
+  const pReady = () => { if (!ready()) return; if (me && D.players.length && !D.players.includes(me)) me = null; loadState(); render(); };
+  onReady.push(pReady); pReady();
   watchLast();
 
   function exCard(x){
@@ -338,7 +342,7 @@ if (COACH) {
   au.onAuthStateChanged(auth, async u => { user = u; isCoach = false;
     if (u) { try { const s = await fs.getDoc(fs.doc(db,"admin","coaches")); coaches = (s.data()||{}).emails || []; isCoach = true; } catch(e) { isCoach = u.email === OWNER; } }
     if (isCoach) watchLogs(); render(); });
-  onReady.push(() => { if (ready() && !dirty) { P = edit(D.sessions[date]); render(); } });
+  const cReady = () => { if (ready() && !dirty) { P = edit(D.sessions[date]); render(); } };
   const edit = s => JSON.parse(JSON.stringify(s || blankSes()));
   function watchLogs(){ if (logsUnsub) logsUnsub(); const from = shift(weekStart,-7), to = shift(weekStart,6);
     logsUnsub = fs.onSnapshot(fs.query(fs.collection(db,"logs"), fs.where("date",">=",from), fs.where("date","<=",to)), s => { logs = {}; s.forEach(d=>{ const v=d.data(); (logs[v.date] = logs[v.date] || []).push(v); }); if (tab!=="plan") render(); }, e => toast(e.message)); }
@@ -478,6 +482,7 @@ if (COACH) {
       Object.entries(j.sessions).forEach(([d,s]) => wb.set(fs.doc(db,"sessions",d), s));
       await wb.commit(); toast("Off-season plan loaded"); tab = "answers"; render();
     } catch(e) { toast("Couldn’t load: "+e.message); b.disabled=false; b.textContent="Load off-season plan"; } }
+  onReady.push(cReady); cReady();
 }
 </script>
 </body>
