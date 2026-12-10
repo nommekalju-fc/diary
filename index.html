@@ -145,7 +145,7 @@ textarea{min-height:76px}
 /* ---------- Firebase config (from Firebase console → Project settings → Your apps) ---------- */
 import { FB } from "./config.js";
 const OWNER = "rommi.siht@gmail.com";
-const V = "10.12.2";
+const V = "12.6.0";
 const base = `https://www.gstatic.com/firebasejs/${V}`;
 
 const $ = id => document.getElementById(id);
@@ -403,7 +403,11 @@ if (COACH) {
   function plan(){
     const others = Object.keys(D.sessions).filter(d=>d!==date).sort().reverse();
     const r = P.run || (P.run = {on:false});
-    return `<section class="sec"><div class="row" style="margin-top:0"><select id="copyfrom" style="flex:1"><option value="">Start from another day’s session…</option>${others.map(d=>`<option value="${d}">${esc(nice(d))} – ${esc(D.sessions[d].title)}</option>`).join("")}</select></div>
+    return `<section class="sec"><h2>Import from PDF</h2><p class="sub">Upload the training-plan PDF. AI reads the sessions, exercises and every player’s weights and speeds – you check them before they are published.</p>
+      <div class="two"><div><div class="lbl">Sessions from</div><input type="date" id="impfrom" class="inp" value="${weekStart}"></div><div><div class="lbl">to</div><input type="date" id="impto" class="inp" value="${shift(weekStart,13)}"></div></div>
+      <input type="file" id="pdf" accept="application/pdf" class="inp" style="margin-top:8px" aria-label="Training plan PDF">
+      <div class="row"><button class="go dark" data-a="readpdf">Read PDF</button></div></section>
+      <section class="sec"><div class="row" style="margin-top:0"><select id="copyfrom" style="flex:1"><option value="">Start from another day’s session…</option>${others.map(d=>`<option value="${d}">${esc(nice(d))} – ${esc(D.sessions[d].title)}</option>`).join("")}</select></div>
       <div class="q">Title</div><input class="inp" data-pf="title" value="${esc(P.title)}" placeholder="e.g. Lower-body strength">
       <div class="two"><div><div class="q">Label (calendar)</div><input class="inp" data-pf="label" value="${esc(P.label||D.schedule[date]||"")}" placeholder="Gym / Conditioning"></div><div></div></div>
       <div class="q">Text for players (warm-up, order, notes)</div><textarea data-pf="intro" rows="3">${esc(P.intro)}</textarea></section>
@@ -438,7 +442,8 @@ if (COACH) {
     if (g==="paste") { let n=0; $("paste").value.split(/\n/).forEach(l=>{ const m=l.trim().match(/^(.+?)[\t;:]+\s*(.+)$/)||l.trim().match(/^(\S+(?:\s\S+)?)\s+(\d.*)$/); if(!m) return; const p=matchName(m[1]); if(p){ const i=document.querySelector(`[data-gp="${CSS.escape(p)}"]`); if(i){i.value=m[2].trim();n++;} } }); toast(`Filled ${n} players`); }
     if (g==="clear") document.querySelectorAll("[data-gp]").forEach(i=>i.value="");
     if (g==="ok") { const m={}; document.querySelectorAll("[data-gp]").forEach(i=>{ if(i.value.trim()) m[i.dataset.gp]=i.value.trim(); }); grid.cb(m); mark(); $("dlg").classList.remove("open"); render(); }
-    if (g==="cancel"||b.dataset.x) $("dlg").classList.remove("open"); });
+    if (g==="cancel"||b.dataset.x) $("dlg").classList.remove("open");
+    if (b.dataset.imp==="publish") publishImport(b); });
 
   async function save(){
     if (!P.title.trim()) { toast("Add a title"); return; }
@@ -458,6 +463,7 @@ if (COACH) {
       P = edit(D.sessions[date]); dirty = false; return render(); }
     if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copied"); } catch(e) { toast("Select the text and copy it"); } return; }
     if (a==="seed") return seed(b);
+    if (a==="readpdf") return readPdf(b);
     if (a==="mkkeys") { b.disabled = true; const wb = fs.writeBatch(db); D.players.filter(p=>!keys[p]).forEach(p => { keys[p] = newCode(); wb.set(fs.doc(db,"keys",p), { code: keys[p] }); }); try { await wb.commit(); toast("Links created"); } catch(e) { toast(e.message); } return render(); }
     if (b.dataset.rekey) { const p = b.dataset.rekey; if (b.dataset.sure!=="1") { b.dataset.sure="1"; b.textContent="Tap again – old link stops working"; return; } keys[p] = newCode(); try { await fs.setDoc(fs.doc(db,"keys",p), { code: keys[p] }); toast(`New link for ${p} – send it to them`); } catch(e) { toast(e.message); } return render(); }
     if (b.dataset.share) { const p = b.dataset.share, url = linkFor(p), text = `Hi ${p}! Your personal Kalju training link (don’t share it): ${url}`;
@@ -494,6 +500,77 @@ if (COACH) {
     if (t.dataset.a==="runon") { P.run = P.run || {}; P.run.on = t.checked; mark(); return render(); }
     if (t.id==="copyfrom" && t.value) { const src = edit(D.sessions[t.value]); src.label = D.schedule[date] || src.label; P = src; mark(); toast("Copied – change what you need and tap Publish"); return render(); }
     if (t.id==="copyto" && t.value) { if (dirty) return toast("Publish first"); const s = edit(D.sessions[date]); s.label = D.schedule[t.value] || s.label; await fs.setDoc(fs.doc(db,"sessions",t.value), s); toast(`Copied to ${nice(t.value)}`); t.value=""; } });
+
+  /* ---------- PDF import with Gemini (Firebase AI Logic) ---------- */
+  let IMP = null;
+  const PROMPT = (from, to) => `You read a football team's training-plan PDF. Today is ${TODAY}. Dates like "07.12" are DD.MM – choose the year that puts the date closest to today.
+Team players (use exactly these names; match forms like "M. Tambedou", "Rommi Siht", "J.K.Pihkva" by surname): ${D.players.join(", ")}.
+Return ONLY sessions dated from ${from} to ${to} (inclusive), plus calendar labels for every date in that range that the PDF covers.
+Answer with JSON only, in this shape:
+{"schedule":[{"date":"YYYY-MM-DD","label":"Conditioning + Gym"}],
+ "sessions":[{"date":"YYYY-MM-DD","title":"Lower-body strength","label":"Gym","intro":"warm-up, order and notes for players",
+   "blocks":[{"name":"Main block","items":[{"code":"1A","name":"Trap-bar deadlift","load":"Trap-bar @ RIR 3 · 75–80% 1RM","presc":"4 × 5","note":"No elevation","log":"kg","sets":4,"rir":true,"targets":[{"player":"Siht","value":"120-125"}]}]}],
+   "run":{"on":true,"name":"Aerobic intervals 15:15","rows":["Warm-up | 10′ | Conversational pace | RPE 4"],"note":"...","speedLabel":"Your speed (km/h)","speeds":[{"player":"Siht","value":"10.8–11.7"}],"options":[],"bike":false}}]}
+Rules:
+- Every exercise row of the session goes in a block (use the PDF's block names, e.g. "Prep / velocity", "Main block", "Core finisher").
+- log: "kg" when the player chooses a load (dumbbell, barbell, machine, kettlebell, extra weight); "reps" for bodyweight exercises where reps are counted (pull-ups, dips, Nordics, inverted rows); "done" for prep, mobility, jumps, holds and timed core work.
+- sets = the first number of the prescription (e.g. "3 x 10-12" → 3). rir = true when the load mentions RIR.
+- targets: from the per-player weight tables (often images) for that date – match each table column to the session's exercise; one entry per player row; copy the value exactly ("120-125"). Leave out when there is no table.
+- run: the conditioning part (running or bike). rows: one string per table row, cells joined with " | ". speeds: the per-player speed table for that date (include metres when given, e.g. "16.1 · 810 m"). options: choices like "Option 1 – easy spin" if the player has to pick; bike true for bike sessions. If there is no conditioning: {"on":false}.
+- Never invent numbers. Keep the PDF's wording (English).`;
+  async function readPdf(btn){
+    const f = $("pdf").files[0]; if (!f) return toast("Choose the PDF first");
+    if (f.size > 18e6) return toast("The PDF is too big (max 18 MB)");
+    const from = $("impfrom").value, to = $("impto").value; if (!from || !to || to < from) return toast("Check the dates");
+    btn.disabled = true; let sec = 0; const tick = setInterval(()=>{ btn.textContent = `Reading the PDF… ${++sec}s`; }, 1000);
+    try {
+      const b64 = await new Promise((ok,no)=>{ const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(f); });
+      const aim = await import(`${base}/firebase-ai.js`);
+      const ai = aim.getAI(app, { backend: new aim.GoogleAIBackend() });
+      const model = aim.getGenerativeModel(ai, { model: "gemini-2.5-flash", generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 60000 } });
+      const res = await model.generateContent([{ inlineData: { mimeType: "application/pdf", data: b64 } }, { text: PROMPT(from, to) }]);
+      const txt = res.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+      IMP = normalize(JSON.parse(txt), from, to); showImport();
+    } catch(e) { console.error(e); toast("Couldn’t read the PDF: " + (e.message || e)); }
+    clearInterval(tick); btn.disabled = false; btn.textContent = "Read PDF";
+  }
+  function normalize(j, from, to){
+    const unknown = new Set(), ok = d => /^\d{4}-\d{2}-\d{2}$/.test(d||"") && d >= from && d <= to;
+    const toMap = arr => { const m = {}; (arr||[]).forEach(t => { if (!t || t.value == null || t.value === "") return; const p = matchName(String(t.player||"")); if (p) m[p] = String(t.value).trim(); else unknown.add(t.player); }); return m; };
+    const sessions = (j.sessions||[]).filter(s => ok(s.date)).map(s => ({ date: s.date, data: {
+      title: String(s.title||"Session"), label: String(s.label||""), intro: String(s.intro||""),
+      blocks: (s.blocks||[]).map(b => ({ name: String(b.name||"Block"), items: (b.items||[]).filter(x=>x&&x.name).map(x => {
+        const it = { code:String(x.code||""), name:String(x.name), load:String(x.load||""), presc:String(x.presc||""), note:String(x.note||""),
+          log: ["kg","reps","done"].includes(x.log) ? x.log : "done", sets: Math.max(1, parseInt(x.sets)||parseInt(firstNum(x.presc))||3), rir: !!x.rir };
+        const t = toMap(x.targets); if (Object.keys(t).length) it.targets = t; return it; }) })).filter(b => b.items.length),
+      run: s.run && s.run.on ? { on:true, name:String(s.run.name||"Conditioning"), rows:(s.run.rows||[]).map(r=>Array.isArray(r)?r.join(" | "):String(r)), note:String(s.run.note||""),
+        speedLabel:String(s.run.speedLabel||"Your speed"), speeds: toMap(s.run.speeds), ...(s.run.options&&s.run.options.length?{options:s.run.options.map(String)}:{}), ...(s.run.bike?{bike:true}:{}) } : { on:false } } }))
+      .sort((a,b)=>a.date.localeCompare(b.date));
+    const schedule = {}; (j.schedule||[]).forEach(x => { if (ok(x.date) && x.label) schedule[x.date] = String(x.label); });
+    sessions.forEach(s => { if (!schedule[s.date] && s.data.label) schedule[s.date] = s.data.label; });
+    return { sessions, schedule, unknown: [...unknown].filter(Boolean) };
+  }
+  function showImport(){
+    const S2 = IMP.sessions;
+    $("sheet").innerHTML = `<h2>Found ${S2.length} session${S2.length===1?"":"s"}</h2>
+      ${S2.length?`<p class="sub">Untick anything you don’t want. You can still edit every session afterwards in Plan.</p>`:`<p class="note">Nothing found for these dates. Check the date range and try again.</p>`}
+      ${S2.map((s,i)=>{ const it = s.data.blocks.flatMap(b=>b.items), tg = it.filter(x=>x.targets).length, sp = Object.keys(s.data.run.speeds||{}).length;
+        return `<label class="row" style="align-items:flex-start;border-top:1px solid var(--line);padding-top:8px;gap:10px"><input type="checkbox" data-impi="${i}" checked style="width:22px;height:22px;margin-top:2px">
+          <span style="flex:1"><b>${esc(nice(s.date))} – ${esc(s.data.title)}</b><br><span class="sub" style="margin:0">${it.length} exercises · ${tg} with player weights${s.data.run.on?` · conditioning${sp?` with ${sp} player speeds`:""}`:""}${D.sessions[s.date]?` · <b style="color:var(--acc)">replaces the current plan</b>`:""}</span></span></label>`; }).join("")}
+      ${Object.keys(IMP.schedule).length?`<p class="sub" style="margin-top:10px">Calendar: ${Object.entries(IMP.schedule).map(([d,l])=>`${esc(nice(d))} ${esc(l)}`).join(" · ")}</p>`:""}
+      ${IMP.unknown.length?`<p class="warn" style="margin-top:8px">Names not in the team list (skipped): ${esc(IMP.unknown.join(", "))}. Add them under Team & links if they are players.</p>`:""}
+      <div class="btns"><button data-x="close">Cancel</button>${S2.length?`<button class="pri" data-imp="publish">Publish</button>`:""}</div>`;
+    $("dlg").classList.add("open");
+  }
+  async function publishImport(btn){
+    const pick = [...document.querySelectorAll("[data-impi]")].filter(c=>c.checked).map(c=>IMP.sessions[+c.dataset.impi]);
+    btn.disabled = true; btn.textContent = "Publishing…";
+    try { const wb = fs.writeBatch(db); pick.forEach(s => wb.set(fs.doc(db,"sessions",s.date), s.data));
+      wb.set(fs.doc(db,"meta","team"), { schedule: Object.assign({}, D.schedule, IMP.schedule) }, { merge:true });
+      await wb.commit(); $("dlg").classList.remove("open"); toast(`Published ${pick.length} session${pick.length===1?"":"s"}`);
+      if (pick[0]) { date = pick[0].date; weekStart = monday(date); watchLogs(); P = edit(pick[0].data); dirty = false; render(); }
+    } catch(e) { toast("Couldn’t publish: " + e.message); btn.disabled = false; btn.textContent = "Publish"; }
+  }
   async function seed(b){ b.disabled = true; b.textContent = "Loading…";
     try { const j = await (await fetch("seed.json",{cache:"no-store"})).json(); const wb = fs.writeBatch(db);
       wb.set(fs.doc(db,"meta","team"), { players:j.players, schedule:j.schedule });
