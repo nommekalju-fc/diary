@@ -225,7 +225,7 @@ if (!COACH) {
   function runCard(r){
     const sp = r.speeds && r.speeds[me];
     return `<section class="sec run" id="s-run"><h2>${esc(r.name||"Conditioning")}</h2>
-      ${(r.rows||[]).length?`<table>${r.rows.map(row=>`<tr>${row.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`:""}
+      ${(r.rows||[]).length?`<table>${r.rows.map(row=>`<tr>${(Array.isArray(row)?row:String(row).split("|").map(c=>c.trim())).map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`:""}
       ${r.note?`<p class="sub" style="margin-top:8px">${esc(r.note)}</p>`:""}
       ${sp?`<div class="myspeed"><small>${esc(r.speedLabel||"Your speed")}</small><b>${esc(sp)}</b></div>`:""}
       ${r.options?`<div class="q">Which option did you do?</div><div class="row">${r.options.map((o,i)=>`<button class="sm ${S.run.opt===i?"on":""}" data-opt="${i}">${esc(o)}</button>`).join("")}</div>`:""}
@@ -402,7 +402,7 @@ if (COACH) {
       <div class="row"><button class="sm" data-a="addblock">+ Block (e.g. Prep / velocity, Main block, Core)</button></div>
       <section class="sec"><label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" data-a="runon" ${r.on?"checked":""} style="width:22px;height:22px"> Conditioning (run / bike)</label>
       ${r.on?`<div class="q">Name</div><input class="inp" data-rf="name" value="${esc(r.name)}" placeholder="e.g. Aerobic intervals 15:15">
-        <div class="q">Parts – one per line, columns separated by |</div><textarea data-rf="rows" rows="4" placeholder="Warm-up | 10′ | Conversational pace | RPE 4">${esc((r.rows||[]).map(x=>x.join(" | ")).join("\n"))}</textarea>
+        <div class="q">Parts – one per line, columns separated by |</div><textarea data-rf="rows" rows="4" placeholder="Warm-up | 10′ | Conversational pace | RPE 4">${esc((r.rows||[]).map(x=>Array.isArray(x)?x.join(" | "):x).join("\n"))}</textarea>
         <div class="q">Note</div><input class="inp" data-rf="note" value="${esc(r.note)}">
         <div class="row"><button class="sm" data-a="speeds">Individual speeds (${Object.keys(r.speeds||{}).length})</button></div>`:""}</section>
       ${D.sessions[date]?`<section class="sec"><div class="row" style="margin-top:0"><label class="lbl" style="margin:0;display:flex;gap:6px;align-items:center">Copy to <input type="date" id="copyto" class="inp" style="width:auto"></label><span style="flex:1"></span><button class="sm" data-a="del" style="color:var(--bad)">Delete session</button></div></section>`:""}
@@ -464,7 +464,7 @@ if (COACH) {
   const confirm2 = () => { toast("Unsaved changes – tap Publish first"); return false; };
   document.addEventListener("input", ev => { const t = ev.target; if (!P || tab!=="plan") return;
     if (t.dataset.pf) { P[t.dataset.pf] = t.value; return mark(); }
-    if (t.dataset.rf) { P.run[t.dataset.rf] = t.dataset.rf==="rows" ? t.value.split("\n").map(l=>l.split("|").map(c=>c.trim())).filter(r=>r.join("")) : t.value; return mark(); }
+    if (t.dataset.rf) { P.run[t.dataset.rf] = t.dataset.rf==="rows" ? t.value.split("\n").map(l=>l.trim()).filter(Boolean) : t.value; return mark(); }
     const bs = t.closest("[data-b]"); if (!bs) return; const blk = P.blocks[+bs.dataset.b];
     if (t.dataset.bf) { blk.name = t.value; return mark(); }
     const ei = t.closest("[data-i]"); if (ei && t.dataset.x) { blk.items[+ei.dataset.i][t.dataset.x] = t.value; mark(); } });

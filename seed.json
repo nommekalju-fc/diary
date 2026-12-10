@@ -334,11 +334,7 @@
 "on": true,
 "name": "Low intensity aerobic running",
 "rows": [
-[
-"3 × 15′ (3′ walk between)",
-"57–62% of MAS (max 65%)",
-"RPE 4–5"
-]
+"3 × 15′ (3′ walk between) | 57–62% of MAS (max 65%) | RPE 4–5"
 ],
 "note": "Comfortable conversational pace – stay in your speed zone, the fastest is your ceiling. Same speed in all three sets. Work in HR zone 2–3 (NOT 4–5!).",
 "speeds": {
@@ -377,24 +373,9 @@
 "on": true,
 "name": "Aerobic power intervals 5 × 3 min",
 "rows": [
-[
-"Warm-up",
-"10′",
-"Conversational pace",
-"RPE 4"
-],
-[
-"Main part",
-"5 × 3′ (2′ easy between)",
-"85–90% of MAS",
-"RPE 7–8"
-],
-[
-"Cooldown",
-"3′",
-"Walking or light jog",
-""
-]
+"Warm-up | 10′ | Conversational pace | RPE 4",
+"Main part | 5 × 3′ (2′ easy between) | 85–90% of MAS | RPE 7–8",
+"Cooldown | 3′ | Walking or light jog | "
 ],
 "note": "3 minutes at your speed, 2 minutes light jogging/walking between sets.",
 "speeds": {
@@ -563,30 +544,10 @@
 "on": true,
 "name": "Aerobic intervals 15:15",
 "rows": [
-[
-"Warm-up",
-"10′",
-"Conversational pace",
-"RPE 4–5"
-],
-[
-"Strides",
-"6 × 40 m",
-"1–2 @ 60%, 3–4 @ 70%, 5–6 @ 80% effort",
-""
-],
-[
-"Main part",
-"3 × 5′ (15″ + 15″)",
-"105–110% of MAS",
-"RPE 6–7"
-],
-[
-"Cooldown",
-"3′",
-"Walking or light jog",
-""
-]
+"Warm-up | 10′ | Conversational pace | RPE 4–5",
+"Strides | 6 × 40 m | 1–2 @ 60%, 3–4 @ 70%, 5–6 @ 80% effort | ",
+"Main part | 3 × 5′ (15″ + 15″) | 105–110% of MAS | RPE 6–7",
+"Cooldown | 3′ | Walking or light jog | "
 ],
 "note": "15 s running at your speed + 15 s off. 3 min walking between sets. Stay in the speed zone – the fastest is your ceiling.",
 "speeds": {
@@ -891,18 +852,8 @@
 "on": true,
 "name": "Bike conditioning – pick your option",
 "rows": [
-[
-"Option 1: sore or tired",
-"Soreness 5/10 or more, or the lift felt RPE 8+",
-"20–25 min easy spin",
-"RPE 3–4, 80–90 rpm"
-],
-[
-"Option 2: ready to push",
-"Soreness 4/10 or less, legs feel okay",
-"6 × 2 min hard, 2 min easy",
-"RPE 7–8, 90–100 rpm"
-]
+"Option 1: sore or tired | Soreness 5/10 or more, or the lift felt RPE 8+ | 20–25 min easy spin | RPE 3–4, 80–90 rpm",
+"Option 2: ready to push | Soreness 4/10 or less, legs feel okay | 6 × 2 min hard, 2 min easy | RPE 7–8, 90–100 rpm"
 ],
 "note": "Choose by how your legs feel after lifting.",
 "options": [
