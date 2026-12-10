@@ -524,19 +524,52 @@ Rules:
     const from = $("impfrom").value, to = $("impto").value; if (!from || !to || to < from) return toast("Check the dates");
     btn.disabled = true; let sec = 0; const tick = setInterval(()=>{ btn.textContent = `Reading the PDF… ${++sec}s`; }, 1000);
     try {
-      const b64 = await new Promise((ok,no)=>{ const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(f); });
+      const pick = await pickPages(new Uint8Array(await f.arrayBuffer()), from, to);
+      if (!pick.found) { IMP = { sessions: [], schedule: {}, unknown: [], note: "The PDF has no sessions written for these dates yet." }; showImport(); return; }
+      const b64 = pick.b64;
       const aim = await import(`${base}/firebase-ai.js`);
       const ai = aim.getAI(app, { backend: new aim.GoogleAIBackend() });
       const parts = [{ inlineData: { mimeType: "application/pdf", data: b64 } }, { text: PROMPT(from, to) }];
       let res, err;
-      for (const m of ["gemini-3.5-flash", "gemini-3.5-flash-lite"]) {
-        try { res = await aim.getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: "application/json", temperature: 0 } }).generateContent(parts); break; }
-        catch(e) { err = e; console.warn(m, e); } }
+      const tries = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
+      for (let i = 0; i < tries.length && !res; i++) {
+        if (i) await new Promise(r => setTimeout(r, i * 5000));
+        try { res = await aim.getGenerativeModel(ai, { model: tries[i], generationConfig: { responseMimeType: "application/json", temperature: 0 } }, { timeout: 300000 }).generateContent(parts); }
+        catch(e) { err = e; console.warn(tries[i], e); if (!/overloaded|429|503|500|abort|timeout/i.test(String(e.message))) break; } }
       if (!res) throw err;
       const txt = res.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
       IMP = normalize(JSON.parse(txt), from, to); showImport();
     } catch(e) { console.error(e); toast("Couldn’t read the PDF: " + (e.message || e)); }
     clearInterval(tick); btn.disabled = false; btn.textContent = "Read PDF";
+  }
+
+  /* Send only the PDF pages that belong to the chosen dates (+ the calendar page) – much faster */
+  async function pickPages(bytes, from, to){
+    try {
+      const pdfjs = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs");
+      pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+      const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+      const y0 = +from.slice(0,4), ref = new Date(from);
+      const toISO = (d,m) => { let best = null; for (const y of [y0-1,y0,y0+1]) { const x = new Date(`${y}-${m}-${d}`); if (!best || Math.abs(x-ref) < Math.abs(best-ref)) best = x; } return best.toISOString().slice(0,10); };
+      const keep = [], cal = []; let prev = false, found = false;
+      for (let i = 1; i <= doc.numPages; i++) {
+        const txt = (await (await doc.getPage(i)).getTextContent()).items.map(t => t.str).join(" ");
+        const ds = [...txt.matchAll(/\b(\d{2})\.(\d{2})\b/g)].filter(m => +m[1] <= 31 && +m[2] <= 12).map(m => toISO(m[1], m[2]));
+        if (new Set(ds).size > 8) { if (ds.some(d => d >= from && d <= to)) cal.push(i-1); continue; }   // calendar overview
+        const inR = ds.length ? ds.some(d => d >= from && d <= to) : prev;
+        if (inR) { keep.push(i-1); if (ds.length) found = true; }
+        prev = inR;
+      }
+      if (!found) return { found: false };
+      const { PDFDocument } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm");
+      const src = await PDFDocument.load(bytes), out = await PDFDocument.create();
+      (await out.copyPages(src, [...cal, ...keep])).forEach(pg => out.addPage(pg));
+      return { found: true, b64: await out.saveAsBase64() };
+    } catch(e) {   // if trimming fails, send the whole PDF
+      console.warn("page pick failed", e);
+      let bin = ""; for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+      return { found: true, b64: btoa(bin) };
+    }
   }
   function normalize(j, from, to){
     const unknown = new Set(), ok = d => /^\d{4}-\d{2}-\d{2}$/.test(d||"") && d >= from && d <= to;
@@ -557,7 +590,7 @@ Rules:
   function showImport(){
     const S2 = IMP.sessions;
     $("sheet").innerHTML = `<h2>Found ${S2.length} session${S2.length===1?"":"s"}</h2>
-      ${S2.length?`<p class="sub">Untick anything you don’t want. You can still edit every session afterwards in Plan.</p>`:`<p class="note">Nothing found for these dates. Check the date range and try again.</p>`}
+      ${S2.length?`<p class="sub">Untick anything you don’t want. You can still edit every session afterwards in Plan.</p>`:`<p class="note">${esc(IMP.note||"Nothing found for these dates. Check the date range and try again.")}</p>`}
       ${S2.map((s,i)=>{ const it = s.data.blocks.flatMap(b=>b.items), tg = it.filter(x=>x.targets).length, sp = Object.keys(s.data.run.speeds||{}).length;
         return `<label class="row" style="align-items:flex-start;border-top:1px solid var(--line);padding-top:8px;gap:10px"><input type="checkbox" data-impi="${i}" checked style="width:22px;height:22px;margin-top:2px">
           <span style="flex:1"><b>${esc(nice(s.date))} – ${esc(s.data.title)}</b><br><span class="sub" style="margin:0">${it.length} exercises · ${tg} with player weights${s.data.run.on?` · conditioning${sp?` with ${sp} player speeds`:""}`:""}${D.sessions[s.date]?` · <b style="color:var(--acc)">replaces the current plan</b>`:""}</span></span></label>`; }).join("")}
