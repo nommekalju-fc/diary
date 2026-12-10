@@ -1,0 +1,916 @@
+{
+"players": [
+"Baptista",
+"Boro",
+"Ivanov",
+"Jabir",
+"Jekimov",
+"Kindel",
+"Kõrre",
+"Lillemets",
+"Mashchenko",
+"Musolitin",
+"Männilaan",
+"Nikolajev",
+"Orlov",
+"Pavlov",
+"Perk",
+"Pihkva",
+"Podholjuzin",
+"Siht",
+"Sõtšugov",
+"Tambedou",
+"Tarassenkov",
+"Vaštšuk",
+"Vukušić"
+],
+"schedule": {
+"2026-11-23": "Conditioning (running)",
+"2026-11-24": "Gym (strength)",
+"2026-11-25": "OFF",
+"2026-11-26": "Conditioning (running)",
+"2026-11-27": "Gym (strength)",
+"2026-11-28": "OFF",
+"2026-11-29": "OFF",
+"2026-11-30": "Conditioning + Gym",
+"2026-12-01": "Conditioning",
+"2026-12-02": "OFF",
+"2026-12-03": "Conditioning + Gym",
+"2026-12-04": "Gym",
+"2026-12-05": "OFF",
+"2026-12-06": "OFF",
+"2026-12-07": "Conditioning + Gym",
+"2026-12-08": "Conditioning",
+"2026-12-09": "Gym",
+"2026-12-10": "Conditioning",
+"2026-12-11": "Conditioning + Gym",
+"2026-12-12": "OFF",
+"2026-12-13": "OFF",
+"2026-12-14": "Conditioning + Gym",
+"2026-12-15": "Conditioning",
+"2026-12-16": "Gym",
+"2026-12-17": "Conditioning",
+"2026-12-18": "Conditioning + Gym",
+"2026-12-19": "OFF",
+"2026-12-20": "OFF",
+"2026-12-21": "Conditioning + Gym",
+"2026-12-22": "Gym",
+"2026-12-23": "Conditioning",
+"2026-12-24": "OFF – Christmas",
+"2026-12-25": "OFF – Christmas",
+"2026-12-26": "OFF – Christmas",
+"2026-12-27": "Conditioning + Gym",
+"2026-12-28": "Conditioning + Gym",
+"2026-12-29": "OFF",
+"2026-12-30": "Conditioning",
+"2026-12-31": "Conditioning + Gym",
+"2027-01-01": "OFF",
+"2027-01-02": "OFF",
+"2027-01-03": "OFF"
+},
+"sessions": {
+"2026-12-07": {
+"title": "Aerobic conditioning + LB strength",
+"label": "Conditioning + Gym",
+"intro": "Lift first → then running. (If you run first, you must have at least 3 hours between trainings.)\nWarm-up: full-body mobility and dynamic movement prep (5–10 min).",
+"blocks": [
+{
+"name": "Prep / velocity",
+"items": [
+{
+"code": "P1",
+"name": "Side-plank w leg lift hold",
+"load": "–",
+"presc": "2 × 15 s each",
+"note": "",
+"log": "done",
+"sets": 2,
+"rir": false
+},
+{
+"code": "P2",
+"name": "SL elevated glute bridge iso-hold",
+"load": "5 kg",
+"presc": "2 × 30 s each",
+"note": "Box/bench under upper back",
+"log": "done",
+"sets": 2,
+"rir": false
+},
+{
+"code": "P3",
+"name": "Deep tier split squat jumps-pulses",
+"load": "–",
+"presc": "2 × 15 each",
+"note": "",
+"log": "done",
+"sets": 2,
+"rir": false
+},
+{
+"code": "V1",
+"name": "Loaded jump (squat jump / CMJ)",
+"load": "Extra 15–20% of BW (80 kg player → 14–16 kg)",
+"presc": "3 × 3",
+"note": "Orlov, Nikolajev, Kindel, Männilaan, Ivanov: squat jump with 1 s pause at the bottom. Everyone else: CMJ.",
+"log": "kg",
+"sets": 3,
+"rir": false
+},
+{
+"code": "V2",
+"name": "Box snap-down",
+"load": "Box 20–30 cm",
+"presc": "2 × 4",
+"note": "Land quietly, hold 2 s, hips back, knees over feet",
+"log": "done",
+"sets": 2,
+"rir": false
+}
+]
+},
+{
+"name": "Main block",
+"items": [
+{
+"code": "1A",
+"name": "Trap-bar deadlift",
+"load": "Trap-bar @ RIR 3 · 75–80% 1RM",
+"presc": "4 × 5",
+"note": "No elevation! Start from the ground",
+"log": "kg",
+"sets": 4,
+"rir": true,
+"targets": {
+"Tambedou": "125-135",
+"Vukušić": "125-135",
+"Mashchenko": "115-125",
+"Baptista": "115-125",
+"Podholjuzin": "105-115",
+"Nikolajev": "120-130",
+"Musolitin": "115-125",
+"Pavlov": "115-125",
+"Perk": "135-145",
+"Kõrre": "145-155",
+"Jabir": "125-135",
+"Pihkva": "120-130",
+"Orlov": "125-135",
+"Sõtšugov": "115-125",
+"Ivanov": "105-110",
+"Jekimov": "125-135",
+"Siht": "120-125",
+"Vaštšuk": "110-120",
+"Boro": "115-125",
+"Kindel": "105-115",
+"Tarassenkov": "100-105",
+"Lillemets": "125-135",
+"Männilaan": "125-135"
+}
+},
+{
+"code": "2A",
+"name": "Goblet squat (heels elevated)",
+"load": "DB × 1 (RIR 2–3)",
+"presc": "3 × 8",
+"note": "Elbows to quads/knees – plate/box under heels",
+"log": "kg",
+"sets": 3,
+"rir": true,
+"targets": {
+"Tambedou": "26-28",
+"Vukušić": "26-28",
+"Mashchenko": "22-24",
+"Baptista": "22-24",
+"Podholjuzin": "22-24",
+"Nikolajev": "22-24",
+"Musolitin": "22-24",
+"Pavlov": "24-26",
+"Perk": "28-30",
+"Kõrre": "28-30",
+"Jabir": "22-24",
+"Pihkva": "22-24",
+"Orlov": "26-28",
+"Sõtšugov": "22-24",
+"Ivanov": "22-24",
+"Jekimov": "26-28",
+"Siht": "24-26",
+"Vaštšuk": "22-24",
+"Boro": "24-26",
+"Kindel": "22-24",
+"Tarassenkov": "22-24",
+"Lillemets": "26-28",
+"Männilaan": "26-28"
+}
+},
+{
+"code": "2B",
+"name": "Copenhagen iso-hold",
+"load": "BW",
+"presc": "3 × 20 s each",
+"note": "Long lever",
+"log": "done",
+"sets": 3,
+"rir": false
+},
+{
+"code": "3A",
+"name": "SL leg extension",
+"load": "Extension bench (RIR 2–3)",
+"presc": "3 × 10–12 each",
+"note": "Maximum range of motion",
+"log": "kg",
+"sets": 3,
+"rir": true,
+"targets": {
+"Tambedou": "40-45",
+"Vukušić": "40-45",
+"Mashchenko": "30-35",
+"Baptista": "35-40",
+"Podholjuzin": "35-40",
+"Nikolajev": "35-40",
+"Musolitin": "35-40",
+"Pavlov": "35-40",
+"Perk": "45-50",
+"Kõrre": "45-50",
+"Jabir": "40-45",
+"Pihkva": "35-40",
+"Orlov": "35-40",
+"Sõtšugov": "35-37.5",
+"Ivanov": "30-35",
+"Jekimov": "40-45",
+"Siht": "40-42.5",
+"Vaštšuk": "35",
+"Boro": "35-40",
+"Kindel": "35-40",
+"Tarassenkov": "35-40",
+"Lillemets": "45-50",
+"Männilaan": "45-50"
+}
+},
+{
+"code": "3B",
+"name": "SL hamstring curl",
+"load": "Curl bench (RIR 2–3)",
+"presc": "3 × 10–12 each",
+"note": "Maximum range of motion",
+"log": "kg",
+"sets": 3,
+"rir": true,
+"targets": {
+"Tambedou": "25",
+"Vukušić": "25",
+"Mashchenko": "20",
+"Baptista": "20",
+"Podholjuzin": "20",
+"Nikolajev": "20",
+"Musolitin": "20",
+"Pavlov": "20",
+"Perk": "25-27.5",
+"Kõrre": "25-27.5",
+"Jabir": "22.5",
+"Pihkva": "22.5",
+"Orlov": "22.5",
+"Sõtšugov": "20",
+"Ivanov": "20",
+"Jekimov": "22.5",
+"Siht": "22.5",
+"Vaštšuk": "20",
+"Boro": "22.5",
+"Kindel": "22.5",
+"Tarassenkov": "20",
+"Lillemets": "25",
+"Männilaan": "25"
+}
+},
+{
+"code": "4A",
+"name": "Seated calf raise – slow eccentric",
+"load": "Calf raise bench (RIR 1–2)",
+"presc": "3 × 10",
+"note": "3 second lowering",
+"log": "kg",
+"sets": 3,
+"rir": true,
+"targets": {
+"Tambedou": "50-55",
+"Vukušić": "50-55",
+"Mashchenko": "40",
+"Baptista": "40",
+"Podholjuzin": "45",
+"Nikolajev": "45",
+"Musolitin": "45",
+"Pavlov": "50-55",
+"Perk": "60-65",
+"Kõrre": "60-65",
+"Jabir": "40-45",
+"Pihkva": "45-50",
+"Orlov": "50",
+"Sõtšugov": "45",
+"Ivanov": "45",
+"Jekimov": "55-60",
+"Siht": "50",
+"Vaštšuk": "45",
+"Boro": "40",
+"Kindel": "40",
+"Tarassenkov": "40-45",
+"Lillemets": "50-55",
+"Männilaan": "50-55"
+}
+},
+{
+"code": "4B",
+"name": "Tibialis raise",
+"load": "–",
+"presc": "3 × 15",
+"note": "Back against wall",
+"log": "reps",
+"sets": 3,
+"rir": false
+}
+]
+}
+],
+"run": {
+"on": true,
+"name": "Low intensity aerobic running",
+"rows": [
+[
+"3 × 15′ (3′ walk between)",
+"57–62% of MAS (max 65%)",
+"RPE 4–5"
+]
+],
+"note": "Comfortable conversational pace – stay in your speed zone, the fastest is your ceiling. Same speed in all three sets. Work in HR zone 2–3 (NOT 4–5!).",
+"speeds": {
+"Baptista": "10.1–10.9",
+"Boro": "10.2–10.7",
+"Ivanov": "9.7–10.6",
+"Jabir": "10.4–10.9",
+"Jekimov": "11.3–12.3",
+"Kindel": "9.8–10.6",
+"Lillemets": "9.4–9.9",
+"Mashchenko": "9.8–10.3",
+"Musolitin": "10.7–11.6",
+"Männilaan": "10.3–11.2",
+"Nikolajev": "10.8–11.7",
+"Orlov": "10.2–10.7",
+"Pavlov": "9.7–10.5",
+"Perk": "9.5–10.4",
+"Pihkva": "10.5–11.4",
+"Podholjuzin": "9.8–10.7",
+"Siht": "10.8–11.7",
+"Sõtšugov": "10.8–11.7",
+"Tambedou": "9.9–10.8",
+"Tarassenkov": "9.2–9.7",
+"Vaštšuk": "10.4–11.3",
+"Vukušić": "10.1–10.9"
+},
+"speedLabel": "Your speed (km/h)"
+}
+},
+"2026-12-08": {
+"title": "Aerobic power intervals + core",
+"label": "Conditioning",
+"intro": "Warm-up: full-body mobility and dynamic movement prep (5–10 min).\nAfter running: bodyweight abs & core on a mat 10 min (follow-along video) + light stretching 5 min.",
+"blocks": [],
+"run": {
+"on": true,
+"name": "Aerobic power intervals 5 × 3 min",
+"rows": [
+[
+"Warm-up",
+"10′",
+"Conversational pace",
+"RPE 4"
+],
+[
+"Main part",
+"5 × 3′ (2′ easy between)",
+"85–90% of MAS",
+"RPE 7–8"
+],
+[
+"Cooldown",
+"3′",
+"Walking or light jog",
+""
+]
+],
+"note": "3 minutes at your speed, 2 minutes light jogging/walking between sets.",
+"speeds": {
+"Baptista": "15.0 · 750 m",
+"Boro": "14.8 · 740 m",
+"Ivanov": "14.5 · 730 m",
+"Jabir": "16.0 · 800 m",
+"Jekimov": "16.9 · 850 m",
+"Kindel": "14.6 · 730 m",
+"Lillemets": "14.6 · 730 m",
+"Mashchenko": "15.1 · 750 m",
+"Musolitin": "15.9 · 800 m",
+"Männilaan": "15.3 · 760 m",
+"Nikolajev": "16.1 · 810 m",
+"Orlov": "15.7 · 780 m",
+"Pavlov": "14.4 · 720 m",
+"Perk": "14.2 · 710 m",
+"Pihkva": "15.7 · 780 m",
+"Podholjuzin": "14.6 · 730 m",
+"Siht": "16.1 · 810 m",
+"Sõtšugov": "16.1 · 810 m",
+"Tambedou": "14.8 · 740 m",
+"Tarassenkov": "13.4 · 670 m",
+"Vaštšuk": "15.5 · 780 m",
+"Vukušić": "15.0 · 750 m"
+},
+"speedLabel": "Your speed · metres per 3′"
+}
+},
+"2026-12-09": {
+"title": "Upper-body strength",
+"label": "Gym",
+"intro": "Rowing / ski-erg 5 min (moderate) + full-body mobility and dynamic movement prep 5 min.",
+"blocks": [
+{
+"name": "Main block",
+"items": [
+{
+"code": "1A",
+"name": "Cable UB rotations",
+"load": "Cable – moderate-heavy",
+"presc": "2 × 12 each",
+"note": "Rotate through the upper back, hips stay square",
+"log": "done",
+"sets": 2,
+"rir": false
+},
+{
+"code": "1B",
+"name": "Stability ball plank rollouts",
+"load": "Stability ball",
+"presc": "2 × 30 s",
+"note": "",
+"log": "done",
+"sets": 2,
+"rir": false
+},
+{
+"code": "1C",
+"name": "Inverted rows",
+"load": "BW",
+"presc": "2 × 10–15",
+"note": "Feet elevated on a box",
+"log": "reps",
+"sets": 2,
+"rir": false
+},
+{
+"code": "2A",
+"name": "Barbell bench press",
+"load": "Barbell (RIR 1–2)",
+"presc": "3 × 8–10",
+"note": "Regular tempo",
+"log": "kg",
+"sets": 3,
+"rir": true
+},
+{
+"code": "3A",
+"name": "Pull-ups",
+"load": "BW / extra weight (RIR 1–2)",
+"presc": "3 × 6–8",
+"note": "Full range, chin over the bar. Band if under 6 reps, add load if over 10",
+"log": "reps",
+"sets": 3,
+"rir": true
+},
+{
+"code": "3B",
+"name": "Landmine UB rotations",
+"load": "Landmine (RPE 6–7)",
+"presc": "3 × 16 (8+8)",
+"note": "Arms straight, rotate through the thorax, pivot the back foot",
+"log": "done",
+"sets": 3,
+"rir": false
+},
+{
+"code": "4A",
+"name": "Seated DB shoulder press",
+"load": "DB × 2 (RIR 1–2)",
+"presc": "3 × 8–12",
+"note": "",
+"log": "kg",
+"sets": 3,
+"rir": true
+},
+{
+"code": "4B",
+"name": "Dips",
+"load": "BW / extra weight (RIR 1–2)",
+"presc": "3 × 10",
+"note": "Regular tempo",
+"log": "reps",
+"sets": 3,
+"rir": true
+},
+{
+"code": "5A",
+"name": "DB alternating biceps curls",
+"load": "DB × 2 (RIR 1–2)",
+"presc": "2 × 10+10",
+"note": "From standing position",
+"log": "kg",
+"sets": 2,
+"rir": true
+}
+]
+},
+{
+"name": "Core finisher",
+"items": [
+{
+"code": "C1",
+"name": "Hanging leg raises",
+"load": "–",
+"presc": "2 × 10–15",
+"note": "Controlled, no swing",
+"log": "done",
+"sets": 2,
+"rir": false
+},
+{
+"code": "C2",
+"name": "UB lateral flexions",
+"load": "Roman chair (BW / 5–10 kg)",
+"presc": "2 × 15 each",
+"note": "",
+"log": "done",
+"sets": 2,
+"rir": false
+}
+]
+}
+],
+"run": {
+"on": false
+}
+},
+"2026-12-10": {
+"title": "Conditioning – 15:15 intervals / speed",
+"label": "Conditioning",
+"intro": "Warm-up: full-body mobility and dynamic movement prep (5–10 min).",
+"blocks": [],
+"run": {
+"on": true,
+"name": "Aerobic intervals 15:15",
+"rows": [
+[
+"Warm-up",
+"10′",
+"Conversational pace",
+"RPE 4–5"
+],
+[
+"Strides",
+"6 × 40 m",
+"1–2 @ 60%, 3–4 @ 70%, 5–6 @ 80% effort",
+""
+],
+[
+"Main part",
+"3 × 5′ (15″ + 15″)",
+"105–110% of MAS",
+"RPE 6–7"
+],
+[
+"Cooldown",
+"3′",
+"Walking or light jog",
+""
+]
+],
+"note": "15 s running at your speed + 15 s off. 3 min walking between sets. Stay in the speed zone – the fastest is your ceiling.",
+"speeds": {
+"Baptista": "18.5–19.4 · 77–81 m",
+"Boro": "18.5–19.4 · 77–81 m",
+"Ivanov": "17.9–18.8 · 75–78 m",
+"Jabir": "19.8–20.7 · 82–86 m",
+"Jekimov": "19.9–20.9 · 83–87 m",
+"Kindel": "18.0–18.9 · 75–79 m",
+"Lillemets": "18.0–18.9 · 75–79 m",
+"Mashchenko": "18.6–19.5 · 78–81 m",
+"Musolitin": "19.7–20.6 · 82–86 m",
+"Männilaan": "18.9–19.8 · 79–82 m",
+"Nikolajev": "19.9–20.8 · 83–87 m",
+"Orlov": "19.4–20.3 · 81–85 m",
+"Pavlov": "17.8–18.7 · 74–78 m",
+"Perk": "17.6–18.4 · 73–77 m",
+"Pihkva": "19.4–20.3 · 81–85 m",
+"Podholjuzin": "18.1–18.9 · 75–79 m",
+"Siht": "19.9–20.8 · 83–87 m",
+"Sõtšugov": "18.9–19.9 · 79–83 m",
+"Tambedou": "18.3–19.1 · 76–80 m",
+"Tarassenkov": "16.7–17.6 · 70–73 m",
+"Vaštšuk": "19.2–20.1 · 80–84 m",
+"Vukušić": "18.5–19.4 · 77–81 m"
+},
+"speedLabel": "Your speed · metres per 15 s"
+}
+},
+"2026-12-11": {
+"title": "Lower-body strength + bike",
+"label": "Conditioning + Gym",
+"intro": "Bike 10 min (moderate) + individual prep / mobility 5 min.",
+"blocks": [
+{
+"name": "Prep / velocity",
+"items": [
+{
+"code": "P1",
+"name": "Reverse Nordics",
+"load": "BW / 5 kg",
+"presc": "2 × 5",
+"note": "Keep hips extended",
+"log": "done",
+"sets": 2,
+"rir": false
+},
+{
+"code": "P2",
+"name": "SL elevated hamstring bridge iso-hold",
+"load": "BW",
+"presc": "2 × 25 s each",
+"note": "Heel on a box/bench, knee at 90°",
+"log": "done",
+"sets": 2,
+"rir": false
+},
+{
+"code": "V1",
+"name": "Lateral bound and stick",
+"load": "3 kg med ball",
+"presc": "3 × 4 each side",
+"note": "Hold landing 2 s",
+"log": "done",
+"sets": 3,
+"rir": false
+},
+{
+"code": "V2",
+"name": "Assisted extensive DL pogos",
+"load": "Resistance band",
+"presc": "3 × 12",
+"note": "Low amplitude, fast contact, attack the ground",
+"log": "done",
+"sets": 3,
+"rir": false
+}
+]
+},
+{
+"name": "Main block",
+"items": [
+{
+"code": "1A",
+"name": "Slow eccentric back squat w pause",
+"load": "Barbell @ RIR 2–3 (65–70% 1RM)",
+"presc": "4 × 5",
+"note": "3–4 s lowering + 1 s pause at the bottom",
+"log": "kg",
+"sets": 4,
+"rir": true,
+"targets": {
+"Tambedou": "90-100",
+"Vukušić": "90-100",
+"Mashchenko": "80-90",
+"Baptista": "80-90",
+"Podholjuzin": "70-80",
+"Nikolajev": "90-95",
+"Musolitin": "75-80",
+"Pavlov": "80-85",
+"Perk": "110-120",
+"Kõrre": "100-110",
+"Jabir": "80-90",
+"Pihkva": "80-90",
+"Orlov": "80-90",
+"Sõtšugov": "75-85",
+"Ivanov": "70-75",
+"Jekimov": "90-100",
+"Siht": "75-85",
+"Vaštšuk": "60",
+"Boro": "75-80",
+"Kindel": "75-80",
+"Tarassenkov": "75-80",
+"Lillemets": "80-90",
+"Männilaan": "90-100"
+}
+},
+{
+"code": "1B",
+"name": "CMJ",
+"load": "Bodyweight",
+"presc": "4 × 3",
+"note": "",
+"log": "done",
+"sets": 4,
+"rir": false
+},
+{
+"code": "2A",
+"name": "Barbell RDL – slow eccentric",
+"load": "Barbell @ RIR 2–3",
+"presc": "3 × 6–8",
+"note": "3 s lowering",
+"log": "kg",
+"sets": 3,
+"rir": true,
+"targets": {
+"Tambedou": "60-70",
+"Vukušić": "60-70",
+"Mashchenko": "50-60",
+"Baptista": "50-60",
+"Podholjuzin": "50-60",
+"Nikolajev": "50-60",
+"Musolitin": "50-60",
+"Pavlov": "50-60",
+"Perk": "70-80",
+"Kõrre": "70-80",
+"Jabir": "60-70",
+"Pihkva": "60-70",
+"Orlov": "60-70",
+"Sõtšugov": "50-60",
+"Ivanov": "50-60",
+"Jekimov": "60-70",
+"Siht": "50-60",
+"Vaštšuk": "50-60",
+"Boro": "50-60",
+"Kindel": "50-60",
+"Tarassenkov": "50-60",
+"Lillemets": "60-70",
+"Männilaan": "70-80"
+}
+},
+{
+"code": "2B",
+"name": "RFE split squat (Bulgarian) – slow eccentric",
+"load": "DB × 2 (RIR 2–3), kg per DB",
+"presc": "3 × 6–8",
+"note": "3 s lowering",
+"log": "kg",
+"sets": 3,
+"rir": true,
+"targets": {
+"Tambedou": "18-20",
+"Vukušić": "18-20",
+"Mashchenko": "16-18",
+"Baptista": "16-18",
+"Podholjuzin": "16-18",
+"Nikolajev": "16-18",
+"Musolitin": "16-18",
+"Pavlov": "16-18",
+"Perk": "20-22",
+"Kõrre": "22-24",
+"Jabir": "18-20",
+"Pihkva": "18-20",
+"Orlov": "18-20",
+"Sõtšugov": "18-20",
+"Ivanov": "16",
+"Jekimov": "18-20",
+"Siht": "16-18",
+"Vaštšuk": "16-18",
+"Boro": "16-18",
+"Kindel": "16-18",
+"Tarassenkov": "16-18",
+"Lillemets": "18-20",
+"Männilaan": "20-22"
+}
+},
+{
+"code": "3A",
+"name": "Staggered stance hip thrust",
+"load": "Barbell (RIR 2)",
+"presc": "3 × 6–8 each",
+"note": "",
+"log": "kg",
+"sets": 3,
+"rir": true,
+"targets": {
+"Tambedou": "110",
+"Vukušić": "110",
+"Mashchenko": "90",
+"Baptista": "90",
+"Podholjuzin": "90",
+"Nikolajev": "90",
+"Musolitin": "90",
+"Pavlov": "90",
+"Perk": "110-120",
+"Kõrre": "110-120",
+"Jabir": "100",
+"Pihkva": "100",
+"Orlov": "100",
+"Sõtšugov": "90",
+"Ivanov": "90",
+"Jekimov": "100",
+"Siht": "90",
+"Vaštšuk": "80",
+"Boro": "80-90",
+"Kindel": "90",
+"Tarassenkov": "80-90",
+"Lillemets": "100",
+"Männilaan": "100-110"
+}
+},
+{
+"code": "3B",
+"name": "Lateral paused goblet squat",
+"load": "DB × 1 (RPE 7)",
+"presc": "3 × 6+6",
+"note": "2 s pause at the bottom",
+"log": "kg",
+"sets": 3,
+"rir": false,
+"targets": {
+"Tambedou": "18-20",
+"Vukušić": "18-20",
+"Mashchenko": "16-18",
+"Baptista": "16-18",
+"Podholjuzin": "16-18",
+"Nikolajev": "16-18",
+"Musolitin": "16-18",
+"Pavlov": "16-18",
+"Perk": "20-22",
+"Kõrre": "20-22",
+"Jabir": "18-20",
+"Pihkva": "18-20",
+"Orlov": "18-20",
+"Sõtšugov": "16-18",
+"Ivanov": "16-18",
+"Jekimov": "20-22",
+"Siht": "16-18",
+"Vaštšuk": "16-18",
+"Boro": "16-18",
+"Kindel": "16-18",
+"Tarassenkov": "16-18",
+"Lillemets": "18-20",
+"Männilaan": "20-22"
+}
+},
+{
+"code": "4A",
+"name": "Standing SL calf raise to iso-hold",
+"load": "KB × 1 (16–20 kg)",
+"presc": "3 × 8–10 + 15 s iso each",
+"note": "Plate under toes, 2 s lowering",
+"log": "kg",
+"sets": 3,
+"rir": false
+},
+{
+"code": "4B",
+"name": "Standing weighted knee drive",
+"load": "KB × 1 (20–24 kg)",
+"presc": "3 × 10 each",
+"note": "2 s pause at the top",
+"log": "kg",
+"sets": 3,
+"rir": false
+},
+{
+"code": "4C",
+"name": "Nordics",
+"load": "–",
+"presc": "3 × 4",
+"note": "Slow eccentric – push up with hands",
+"log": "reps",
+"sets": 3,
+"rir": false
+}
+]
+}
+],
+"run": {
+"on": true,
+"name": "Bike conditioning – pick your option",
+"rows": [
+[
+"Option 1: sore or tired",
+"Soreness 5/10 or more, or the lift felt RPE 8+",
+"20–25 min easy spin",
+"RPE 3–4, 80–90 rpm"
+],
+[
+"Option 2: ready to push",
+"Soreness 4/10 or less, legs feel okay",
+"6 × 2 min hard, 2 min easy",
+"RPE 7–8, 90–100 rpm"
+]
+],
+"note": "Choose by how your legs feel after lifting.",
+"options": [
+"Option 1 – easy spin",
+"Option 2 – 6 × 2 min"
+],
+"bike": true
+}
+}
+}
+}
