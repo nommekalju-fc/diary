@@ -11,8 +11,8 @@
 <style>
 /* Kalju training diary – one page for players (default) and coaches (#coach).
    Data: Firebase Firestore (fast, cached on the phone). */
-:root{--bg:#f3f3f1;--card:#fff;--ink:#111;--mute:#62645f;--line:#e0e0dc;--dark:#111;--soft:#eeeeea;--ok:#1d7a46;--okbg:#e3f2e8;--acc:#e4572e;--bad:#c62828;--badbg:#fdeaea}
-@media (prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#191919;--ink:#f1f1ee;--mute:#a3a39d;--line:#2c2c2a;--soft:#232321;--okbg:#14301f;--badbg:#3a1717}}
+:root{--bg:#f3f3f1;--card:#fff;--ink:#111;--mute:#62645f;--line:#e0e0dc;--dark:#111;--soft:#eeeeea;--ok:#1d7a46;--okbg:#e3f2e8;--acc:#e4572e;--bad:#c62828;--badbg:#fdeaea;--warn:#8a5300;--warnbg:#fff1dc}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#191919;--ink:#f1f1ee;--mute:#a3a39d;--line:#2c2c2a;--soft:#232321;--okbg:#14301f;--badbg:#3a1717;--warn:#f0b35c;--warnbg:#3a2a10}}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
@@ -133,6 +133,17 @@ textarea{min-height:76px}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{border:0;background:transparent;min-height:38px;padding:0 10px;font-weight:700;font-size:14px}.seg button.on{background:var(--dark);color:#fff}
 .bh{display:flex;gap:6px;align-items:center;margin-top:14px}
 .bh .inp{font-weight:700}
+/* analysis */
+.ch{width:100%;height:auto;display:block;margin-top:6px;overflow:visible}.ch text{font-size:10px;fill:var(--mute);font-family:Barlow,sans-serif}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mute);margin-top:2px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.fl{margin:6px 0 0;padding:8px 10px;border-radius:10px;font-size:15px}.fl small{opacity:.75;font-weight:400}
+.fl.bad{background:var(--badbg);color:var(--bad);font-weight:600}.fl.warn{background:var(--warnbg);color:var(--warn);font-weight:600}.fl.info{background:var(--soft)}.fl.g{background:var(--okbg);color:var(--ok);font-weight:600}
+.lift{border-top:1px solid var(--line);padding:9px 0 6px}.lift:first-of-type{border-top:0}
+.lift summary{display:flex;flex-wrap:wrap;gap:6px;align-items:center;cursor:pointer;list-style:none}.lift summary::-webkit-details-marker{display:none}.lift summary b{flex:1;min-width:150px}
+em.up{color:var(--ok);font-style:normal;font-weight:700}em.dn{color:var(--bad);font-style:normal;font-weight:700}
+.tt td,.tt th{padding:6px 5px}.tt .dot{min-width:20px;padding:1px 4px;font-size:12px}.tt tr[data-ap]{cursor:pointer}.tt tr[data-ap]:hover td{background:var(--soft)}.tt td b{font-weight:700}
+.dot{display:inline-block;min-width:22px;text-align:center;border-radius:7px;font-weight:700;font-size:13px;padding:1px 6px;color:#fff}
+.back{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:99px;padding:6px 12px;font-weight:700;font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -195,13 +206,167 @@ function strip(date, weekStart, extra){
     return `<button class="dy ${d===date?"on":""} ${d===TODAY?"td":""} ${off?"off":""} ${extra?extra(d):""}" data-day="${d}"><small>${WD[dt(d).getDay()]}</small><b>${dt(d).getDate()}</b><i>${esc(extra&&extra(d)==="sent"?"✓ sent":lab.replace("Conditioning + Gym","C+Gym").replace("Conditioning","Cond").replace(" (running)","").replace(" (strength)","")||"–")}</i></button>`;}).join("")}<button class="nav" data-wk="7" aria-label="Next week">›</button></div>`;
 }
 
+/* ===================================== ANALYSIS (shared) ===================================== */
+const num = v => { const x = parseFloat(String(v ?? "").replace(",", ".")); return isFinite(x) ? x : null; };
+const rangeOf = s => { const m = String(s || "").replace(/,/g, ".").match(/(\d+(?:\.\d+)?)(?:\s*[-–—]\s*(\d+(?:\.\d+)?))?/); return m ? [+m[1], m[2] ? +m[2] : +m[1]] : null; };
+const avg = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+const r1 = x => x == null ? null : Math.round(x * 10) / 10;
+const pct = (a, b) => (a == null || !b) ? null : Math.round((a - b) / b * 100);
+const shortD = d => { const x = dt(d); return `${x.getDate()}.${x.getMonth() + 1}`; };
+const exKey = n => String(n || "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9õäöüšž]+/g, " ").trim();
+
+/* Everything a coach (and later the player) needs, from the player's own answers */
+function analyze(p, logs, from, to) {
+  const L = logs.filter(l => l.player === p && l.date >= from && l.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+  const planned = Object.keys(D.sessions).filter(d => d >= from && d <= to && d <= TODAY).sort();
+  const doneSet = new Set(L.map(l => l.date));
+  const missed = planned.filter(d => !doneSet.has(d));
+  const well = L.map(l => ({ d: l.date, sore: num(l.soreness), srpe: num(l.srpe), rrpe: l.run ? num(l.run.rpe) : null }));
+  /* weekly load = sum of session RPE (one number per session, 0–10) */
+  const wk = {};
+  planned.forEach(d => { const w = monday(d); (wk[w] = wk[w] || { w, planned: 0, done: 0, load: 0, sore: [] }).planned++; });
+  L.forEach(l => { const w = monday(l.date), o = (wk[w] = wk[w] || { w, planned: 0, done: 0, load: 0, sore: [] }); o.done++; o.load += num(l.srpe) || 0; o.sore.push(num(l.soreness)); });
+  const weeks = Object.values(wk).sort((a, b) => a.w.localeCompare(b.w)).map(o => ({ w: o.w, planned: o.planned, done: o.done, load: r1(o.load), sore: r1(avg(o.sore)) }));
+  /* strength: best set per session, estimated 1RM (Epley), vs. the coach's target */
+  const ex = {};
+  L.forEach(l => Object.values(l.items || {}).forEach(it => {
+    if (!it || !it.sets || !it.sets.length) return;
+    const k = exKey(it.name); if (!k) return;
+    const sets = it.sets.map(s => ({ w: num(s.w), r: num(s.r) })).filter(s => s.w != null || s.r != null);
+    if (!sets.length) return;
+    const kg = sets.some(s => s.w != null && s.w > 0);
+    const o = (ex[k] = ex[k] || { name: it.name, kg, pts: [] }); o.name = it.name; o.kg = o.kg || kg;
+    const t = rangeOf(it.target);
+    if (kg) {
+      const top = sets.filter(s => s.w != null).sort((a, b) => b.w - a.w || (b.r || 0) - (a.r || 0))[0];
+      const e1 = Math.max(...sets.filter(s => s.w && s.r).map(s => s.w * (1 + s.r / 30)), 0) || null;
+      o.pts.push({ d: l.date, w: top.w, r: top.r, e1: r1(e1), lo: t ? t[0] : null, hi: t ? t[1] : null, rir: it.rir ?? null, vol: Math.round(sets.reduce((s, x) => s + (x.w || 0) * (x.r || 0), 0)) });
+    } else o.pts.push({ d: l.date, reps: sets.reduce((s, x) => s + (x.r || 0), 0), top: Math.max(...sets.map(s => s.r || 0)) });
+  }));
+  const lifts = Object.values(ex).filter(o => o.pts.length).map(o => {
+    const P = o.pts, a = P[0], z = P[P.length - 1];
+    if (o.kg) {
+      const best = P.reduce((m, x) => (x.e1 || 0) > (m.e1 || 0) ? x : m, P[0]);
+      const pr = P.length > 1 && best === z && (z.e1 || 0) > Math.max(...P.slice(0, -1).map(x => x.e1 || 0));
+      const status = z.lo == null || z.w == null ? "" : z.w < z.lo ? "below" : z.w > z.hi ? "above" : "on";
+      return { name: o.name, kg: true, n: P.length, pts: P, last: z.w, lastR: z.r, best: best.w, bestE1: best.e1, change: P.length > 1 ? pct(z.e1, a.e1) : null, pr, status, target: z.lo == null ? "" : z.lo === z.hi ? `${z.lo}` : `${z.lo}–${z.hi}` };
+    }
+    return { name: o.name, kg: false, n: P.length, pts: P, last: z.reps, best: Math.max(...P.map(x => x.reps)), change: P.length > 1 ? pct(z.reps, a.reps) : null };
+  }).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  /* running: actual speed vs. personal target speed from the plan */
+  const runs = L.filter(l => l.run && (num(l.run.speed) != null || num(l.run.rpe) != null)).map(l => {
+    const s = D.sessions[l.date], rr = s && s.run ? s.run : {}, t = rr.bike ? null : rangeOf((rr.speeds || {})[p]), v = num(l.run.speed);
+    return { d: l.date, name: rr.name || "Run", bike: !!rr.bike, v, lo: t ? t[0] : null, hi: t ? t[1] : null, rpe: num(l.run.rpe), hr: num(l.run.hr), opt: l.run.option || "",
+      status: v == null || !t ? "" : v < t[0] - 0.05 ? "below" : v > t[1] + 0.05 ? "above" : "on" };
+  });
+  const pain = L.filter(l => (l.pain || []).length).map(l => ({ d: l.date, parts: l.pain.join(", ") }));
+  const notes = L.filter(l => l.note).map(l => ({ d: l.date, note: l.note }));
+  /* flags: what the coach should look at first */
+  const flags = [], good = [];
+  const recent = shift(TODAY, -14);
+  pain.filter(x => x.d >= recent).forEach(x => flags.push({ s: "bad", t: `Pain: ${x.parts}`, d: x.d }));
+  const lw = well[well.length - 1];
+  if (lw && lw.sore != null && lw.sore >= 7) flags.push({ s: "bad", t: `High soreness (${lw.sore}/10) last session`, d: lw.d });
+  else { const a3 = avg(well.slice(-3).map(x => x.sore)); if (well.length >= 3 && a3 >= 6) flags.push({ s: "warn", t: `Soreness high for 3 sessions (avg ${r1(a3)})` }); }
+  if (planned.length >= 3 && doneSet.size / planned.length < 0.75) flags.push({ s: "warn", t: `Logged ${doneSet.size}/${planned.length} sessions (${Math.round(100 * doneSet.size / planned.length)}%)` });
+  const lastTwo = planned.slice(-2); if (lastTwo.length === 2 && lastTwo.every(d => !doneSet.has(d)) && d2n(TODAY, lastTwo[1]) <= 7) flags.push({ s: "warn", t: "Missed the last 2 sessions" });
+  const full = weeks.filter(w => w.w < monday(TODAY) && w.load > 0), cur = weeks.find(w => w.w === monday(TODAY));
+  let acwr = null;
+  const inWeek = w => Object.keys(D.sessions).filter(d => d >= w && d <= shift(w, 6)).length;
+  if (full.length >= 2) { const acute = (cur && cur.done ? cur.load / Math.max(1, cur.done) * Math.max(inWeek(cur.w), cur.done) : full[full.length - 1].load), base = avg(full.slice(-4).map(w => w.load)); acwr = base ? r1(acute / base) : null;
+    if (acwr != null && acwr > 1.3) flags.push({ s: "warn", t: `Load spike: ${acwr}× the usual week` });
+    if (acwr != null && acwr < 0.7) flags.push({ s: "warn", t: `Load dropped: ${acwr}× the usual week` }); }
+  const slow = runs.filter(r => r.status === "below"); if (slow.length >= 2) flags.push({ s: "warn", t: `Below target speed in ${slow.length} runs` });
+  const hiRpe = runs.filter(r => r.status !== "above" && r.rpe != null && r.rpe >= 9).length; if (hiRpe >= 2) flags.push({ s: "warn", t: `Run RPE 9–10 in ${hiRpe} runs – speeds may be too high` });
+  lifts.filter(x => x.kg && x.n >= 2).forEach(x => { const P = x.pts, a = P[P.length - 2], z = P[P.length - 1]; if (a.e1 && z.e1 && z.e1 < a.e1 * 0.92) flags.push({ s: "warn", t: `${x.name}: strength down ${pct(z.e1, a.e1)}% vs last time`, d: z.d }); });
+  const under = lifts.filter(x => x.status === "below"); if (under.length >= 2) flags.push({ s: "info", t: `Under target weight in ${under.length} exercises` });
+  const list = (a, n = 4) => a.slice(0, n).join(", ") + (a.length > n ? ` +${a.length - n} more` : "");
+  const prs = lifts.filter(x => x.pr); if (prs.length) good.push(`New best${prs.length > 1 ? "s" : ""}: ${list(prs.map(x => `${x.name} ${x.last} kg`))}`);
+  const up = lifts.filter(x => x.kg && x.change != null && x.change >= 5 && !x.pr).sort((a, b) => b.change - a.change); if (up.length) good.push(`Stronger: ${list(up.map(x => `${x.name} +${x.change}%`))}`);
+  const fast = runs.filter(r => r.status === "on" || r.status === "above").length; if (runs.length >= 2 && fast === runs.length) good.push(`Hit target speed in all ${runs.length} runs`);
+  if (planned.length >= 3 && doneSet.size >= planned.length) good.push(`Logged every session (${planned.length}/${planned.length})`);
+  const rank = { bad: 0, warn: 1, info: 2 }; flags.sort((a, b) => rank[a.s] - rank[b.s]);
+  return { p, from, to, made: TODAY, planned: planned.length, done: doneSet.size, missed, compliance: planned.length ? Math.round(100 * doneSet.size / planned.length) : null,
+    srpe: r1(avg(well.map(x => x.srpe))), sore: r1(avg(well.map(x => x.sore))), lastSore: lw ? lw.sore : null, lastDate: L.length ? L[L.length - 1].date : null,
+    well, weeks, acwr, lifts, runs, pain, notes, flags, good, prs: lifts.filter(x => x.pr).length };
+}
+const d2n = (a, b) => Math.round((dt(a) - dt(b)) / 864e5);
+
+/* ---------- tiny SVG charts (no libraries) ---------- */
+function chart(pts, series, o = {}) {
+  if (!pts.length) return "";
+  const W = 340, H = o.h || 130, L = 30, R = 8, T = 10, B = 20;
+  const xs = pts.map(p => dt(p.d).getTime()), x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const vals = []; pts.forEach(p => { series.forEach(s => p[s.k] != null && vals.push(p[s.k])); if (o.band) { p[o.band[0]] != null && vals.push(p[o.band[0]]); p[o.band[1]] != null && vals.push(p[o.band[1]]); } });
+  if (!vals.length) return "";
+  let y0 = o.min ?? Math.min(...vals), y1 = o.max ?? Math.max(...vals); if (y1 === y0) { y0 -= 1; y1 += 1; } const pad = (y1 - y0) * 0.08; if (o.min == null) y0 -= pad; if (o.max == null) y1 += pad;
+  const X = t => x1 === x0 ? L + (W - L - R) / 2 : L + (t - x0) / (x1 - x0) * (W - L - R), Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  const f = v => Math.abs(v) >= 100 ? Math.round(v) : r1(v);
+  let g = `<line x1="${L}" x2="${W - R}" y1="${Y(y0)}" y2="${Y(y0)}" stroke="var(--line)"/><line x1="${L}" x2="${W - R}" y1="${Y(y1)}" y2="${Y(y1)}" stroke="var(--line)" stroke-dasharray="3 3"/>`
+    + `<text x="${L - 4}" y="${Y(y1) + 4}" text-anchor="end">${f(y1)}</text><text x="${L - 4}" y="${Y(y0) + 4}" text-anchor="end">${f(y0)}</text>`
+    + `<text x="${L}" y="${H - 4}">${shortD(pts[0].d)}</text>${pts.length > 1 ? `<text x="${W - R}" y="${H - 4}" text-anchor="end">${shortD(pts[pts.length - 1].d)}</text>` : ""}`;
+  if (o.band) pts.forEach((p, i) => { const lo = p[o.band[0]], hi = p[o.band[1]]; if (lo == null) return; const x = X(xs[i]), w = 12; g += `<rect x="${x - w / 2}" y="${Y(hi) - 1.5}" width="${w}" height="${Math.max(3, Y(lo) - Y(hi) + 3)}" rx="2" fill="var(--okbg)" stroke="var(--ok)" stroke-opacity=".5"/>`; });
+  series.forEach(s => { const P = pts.map((p, i) => p[s.k] == null ? null : [X(xs[i]), Y(p[s.k])]).filter(Boolean);
+    if (P.length > 1) g += `<polyline fill="none" stroke="${s.c}" stroke-width="2.2" stroke-linejoin="round" points="${P.map(q => q.join(",")).join(" ")}"/>`;
+    P.forEach(q => g += `<circle cx="${q[0]}" cy="${q[1]}" r="3.4" fill="${s.c}"/>`); });
+  const leg = series.length > 1 || o.band ? `<div class="leg">${series.map(s => `<span><i style="background:${s.c}"></i>${esc(s.l)}</span>`).join("")}${o.band ? `<span><i style="background:var(--okbg);outline:1px solid var(--ok)"></i>${esc(o.bandL || "Target")}</span>` : ""}</div>` : "";
+  return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || "chart")}">${g}</svg>${leg}`;
+}
+function bars(rows, k, o = {}) {
+  if (!rows.length) return "";
+  const W = 340, H = 110, L = 30, B = 20, T = 10, mx = Math.max(...rows.map(r => r[k] || 0), 1), bw = Math.min(34, (W - L - 8) / rows.length - 6);
+  let g = `<line x1="${L}" x2="${W - 8}" y1="${H - B}" y2="${H - B}" stroke="var(--line)"/><text x="${L - 4}" y="${T + 4}" text-anchor="end">${Math.round(mx)}</text>`;
+  rows.forEach((r, i) => { const x = L + 4 + i * ((W - L - 8) / rows.length), h = (r[k] || 0) / mx * (H - T - B);
+    g += `<rect x="${x}" y="${H - B - h}" width="${bw}" height="${h}" rx="3" fill="${r.cur ? "var(--mute)" : "var(--ink)"}"/><text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${esc(r.lab)}</text>`; });
+  return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || "bars")}">${g}</svg>`;
+}
+
+/* ---------- report (same view for coach and player) ---------- */
+const C_SORE = "#d9822b", C_RPE = "#c8102e", C_KG = "var(--ink)", C_E1 = "#8a8a8a", C_RUN = "#1b6fd1";
+function reportHTML(R, o = {}) {
+  const st = s => s === "below" ? `<span class="pill" style="background:var(--bad)">below target</span>` : s === "above" ? `<span class="pill" style="background:#1b6fd1">above target</span>` : s === "on" ? `<span class="pill" style="background:var(--ok)">on target</span>` : "";
+  const kp = (v, l, bad) => `<div class="tile ${bad ? "bad" : ""}"><b>${v ?? "–"}</b><small>${l}</small></div>`;
+  let h = `<section class="sec"><div class="tiles">${kp(R.planned ? `${R.done}/${R.planned}` : R.done, "sessions logged", R.compliance != null && R.compliance < 75)}${kp(R.srpe, "avg session RPE")}${kp(R.sore, "avg soreness", R.sore >= 6)}${kp(R.prs || 0, "new bests")}</div>
+    <p class="sub" style="margin:8px 0 0">${esc(nice(R.from))} – ${esc(nice(R.to))}${R.acwr != null ? ` · load this week ${R.acwr}× usual` : ""}</p></section>`;
+  if (o.comment != null) h += o.comment;
+  if (R.flags.length || R.good.length) h += `<section class="sec"><h2>${o.player ? "Highlights &amp; watch-outs" : R.flags.length ? "Needs attention" : "Summary"}</h2>
+    ${o.player ? R.good.map(g => `<p class="fl g">▲ ${esc(g)}</p>`).join("") : ""}
+    ${R.flags.map(f => `<p class="fl ${f.s}">${f.s === "bad" ? "●" : f.s === "warn" ? "▲" : "•"} ${esc(f.t)}${f.d ? ` <small>${esc(nice(f.d))}</small>` : ""}</p>`).join("")}
+    ${!o.player && R.good.length ? `<div class="q" style="margin-top:14px">Progress</div>${R.good.map(g => `<p class="fl g">▲ ${esc(g)}</p>`).join("")}` : ""}</section>`;
+  if (R.well.length) h += `<section class="sec"><h2>Soreness & effort</h2><p class="sub">Each answer, 0–10.</p>${chart(R.well, [{ k: "sore", c: C_SORE, l: "Soreness" }, { k: "srpe", c: C_RPE, l: "Session RPE" }], { min: 0, max: 10, aria: "Soreness and RPE over time" })}</section>`;
+  if (R.weeks.length > 1) h += `<section class="sec"><h2>Weekly load</h2><p class="sub">Sum of session RPE per week (more sessions or harder sessions = higher).</p>${bars(R.weeks.map(w => ({ lab: shortD(w.w), load: w.load, cur: w.w === monday(TODAY) })), "load", { aria: "Weekly load" })}
+    <div class="scroll"><table class="tbl"><tr><th>Week</th><th class="r">Sessions</th><th class="r">Load</th><th class="r">Soreness</th></tr>${R.weeks.map(w => `<tr><td>${esc(nice(w.w))}</td><td class="r">${w.done}/${w.planned || w.done}</td><td class="r">${w.load}</td><td class="r">${w.sore ?? "–"}</td></tr>`).join("")}</table></div></section>`;
+  const K = R.lifts.filter(x => x.kg), BW = R.lifts.filter(x => !x.kg);
+  if (K.length) h += `<section class="sec"><h2>Strength</h2><p class="sub">Heaviest set each time${K.some(x => x.target) ? " · green = coach’s target" : ""}. e1RM = estimated 1-rep max.</p>${K.map(x => `<details class="lift" ${K.length <= 4 ? "open" : ""}><summary><b>${esc(x.name)}</b><span>${x.last ?? "–"} kg${x.lastR ? ` × ${x.lastR}` : ""}${x.change != null ? ` · <em class="${x.change >= 0 ? "up" : "dn"}">${x.change > 0 ? "+" : ""}${x.change}%</em>` : ""}</span>${x.pr ? `<span class="pill" style="background:var(--ok)">best</span>` : ""}${st(x.status)}</summary>
+      ${chart(x.pts, [{ k: "w", c: C_KG, l: "Top set kg" }, { k: "e1", c: C_E1, l: "e1RM" }], { band: ["lo", "hi"], bandL: "Target", aria: x.name })}
+      <p class="sub" style="margin:4px 0 0">${x.n} session${x.n > 1 ? "s" : ""} · best ${x.best} kg · e1RM ${x.bestE1 ?? "–"}${x.target ? ` · target ${esc(x.target)} kg` : ""}</p></details>`).join("")}</section>`;
+  if (BW.length) h += `<section class="sec"><h2>Bodyweight exercises</h2><table class="tbl"><tr><th>Exercise</th><th class="r">Last reps</th><th class="r">Best</th><th class="r">Change</th></tr>${BW.map(x => `<tr><td>${esc(x.name)}</td><td class="r">${x.last}</td><td class="r">${x.best}</td><td class="r">${x.change != null ? `${x.change > 0 ? "+" : ""}${x.change}%` : "–"}</td></tr>`).join("")}</table></section>`;
+  const RU = R.runs.filter(r => !r.bike);
+  if (R.runs.length) h += `<section class="sec"><h2>Running</h2>${(() => { const g = {}; RU.filter(r => r.v != null).forEach(r => (g[r.name] = g[r.name] || []).push(r));
+      return Object.entries(g).map(([n, a]) => `<div class="q">${esc(n)}</div>${a.length > 1 ? chart(a, [{ k: "v", c: C_RUN, l: "Your speed km/h" }], { band: ["lo", "hi"], bandL: "Target speed", aria: n, h: 110 }) : ""}<p class="sub" style="margin:2px 0 0">${a.map(r => `${shortD(r.d)}: <b>${r.v}</b>${r.lo != null ? ` (target ${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}) ${r.status === "below" ? "↓" : r.status === "above" ? "↑" : "✓"}` : ""}${r.rpe != null ? ` · RPE ${r.rpe}` : ""}`).join(" · ")}</p>`).join(""); })()}
+    ${R.runs.filter(r => r.bike).length ? `<div class="q">Bike sessions</div><p class="sub" style="margin:2px 0 0">${R.runs.filter(r => r.bike).map(r => `${shortD(r.d)}: ${esc(r.opt || r.name)}${r.v != null ? ` · ${r.v} rpm` : ""}${r.rpe != null ? ` · RPE ${r.rpe}` : ""}`).join("<br>")}</p>` : ""}</section>`;
+  if (R.pain.length || R.notes.length) h += `<section class="sec"><h2>Pain & notes</h2>${R.pain.map(x => `<p class="fl bad">● ${esc(nice(x.d))}: ${esc(x.parts)}</p>`).join("")}${R.notes.map(x => `<p class="fl info">“${esc(x.note)}” <small>${esc(nice(x.d))}</small></p>`).join("")}</section>`;
+  if (!R.done) h += `<section class="sec"><p class="center" style="padding:20px">No answers in this period yet.</p></section>`;
+  return h;
+}
+
 /* ===================================== PLAYER ===================================== */
 if (!COACH) {
   /* personal link: ?p=Name&k=code (sent privately by the coach) */
   const qs = new URLSearchParams(location.search);
   if (qs.get("p") && qs.get("k")) { ls.set("kt-me", { p: qs.get("p"), k: qs.get("k") }); history.replaceState(null, "", location.pathname); }
   const ME = ls.get("kt-me") || {}, KEY = ME.k || "";
-  let me = ME.p || null, date = TODAY, weekStart = monday(TODAY), S = null, last = {}, sent = ls.get("kt-sent") || {}, lastUnsub = null;
+  let me = ME.p || null, date = TODAY, weekStart = monday(TODAY), S = null, last = {}, sent = ls.get("kt-sent") || {}, lastUnsub = null, view = "day", myRep;
+  async function loadMyRep(){ myRep = undefined; render();
+    try { const s = await fs.getDoc(fs.doc(db,"reports",`${me}_${KEY}`)); myRep = s.data() || null; } catch(e) { myRep = null; }
+    if (view === "prog") render(); }
+  function renderProg(){
+    let h = `<header><div class="wrap"><div class="top">${CREST}<div class="k">${esc(me)}</div><button class="back" data-a="day" style="margin-left:auto">‹ Training</button></div><h1>My progress</h1></div></header><main class="wrap">`;
+    if (myRep === undefined) h += `<div class="center"><div class="spin"></div>Loading…</div>`;
+    else if (!myRep) h += `<section class="sec"><h2>Nothing here yet</h2><p class="intro">When your coach has looked at your answers, your analysis and their feedback appear here – weights, running speeds, soreness and how you’re developing.</p></section>`;
+    else h += reportHTML(myRep, { player: true, comment: myRep.comment ? `<section class="sec" style="border-color:var(--ink)"><h2>From your coach</h2><p class="intro" style="margin-top:6px">${esc(myRep.comment)}</p><p class="sub" style="margin:8px 0 0">Shared ${esc(myRep.shared)}</p></section>` : `<p class="sub" style="margin:10px 4px 0">Shared by your coach ${esc(myRep.shared)}</p>` });
+    $("app").innerHTML = h + "</main>";
+  }
   const key = () => `kt-draft-${date}-${me}`;
   const draft = () => S && ls.set(key(), S);
   function blank(ses){ const st = { sore:null, srpe:null, items:{}, run:{speed:"",hr:"",rpe:null,opt:null}, pain:{}, note:"" };
@@ -243,9 +408,10 @@ if (!COACH) {
   }
   function render(){
     if (!ready()) return;
+    if (view === "prog" && me) return renderProg();
     const ses = D.sessions[date], lab = (ses&&ses.label) || D.schedule[date] || "";
     const isSent = d => sent[`${d}|${me}`] ? "sent" : "";
-    let h = `<header><div class="wrap"><div class="top">${CREST}<div class="k">${esc(nice(date))}${date===TODAY?" · today":""}</div>${me?`<span class="who">${esc(me)}</span>`:""}</div>
+    let h = `<header><div class="wrap"><div class="top">${CREST}<div class="k">${esc(nice(date))}${date===TODAY?" · today":""}</div>${me?`<button class="who" data-a="prog">${esc(me)} · My progress ›</button>`:""}</div>
       <h1>${ses?esc(ses.title):/off/i.test(lab)?"Day off":"No program yet"}</h1>${lab?`<span class="chip">${esc(lab)}</span>`:""}${strip(date,weekStart,me?isSent:null)}</div></header><main class="wrap">`;
     if (!me) { $("app").innerHTML = h + `<section class="sec"><h2>Open your personal link</h2><p class="intro">Every player has their own link, so nobody else can send answers in your name. Ask the coach for yours and open it on this phone – after that this page remembers you.</p></section></main>`; return; }
     if (!ses) { $("app").innerHTML = h + `<section class="sec"><p class="intro">${/off/i.test(lab)?"Rest day – recover well.":"The coach hasn’t published this session yet. Pick another day above."}</p></section></main>`; return; }
@@ -273,6 +439,8 @@ if (!COACH) {
 
   document.addEventListener("click", async ev => {
     const b = ev.target.closest("button"); if (!b || b.closest("#dlg")) return;
+    if (b.dataset.a === "prog") { view = "prog"; window.scrollTo(0,0); return loadMyRep(); }
+    if (b.dataset.a === "day") { view = "day"; window.scrollTo(0,0); return render(); }
     if (b.dataset.day) { date = b.dataset.day; loadState(); window.scrollTo(0,0); return render(); }
     if (b.dataset.wk) { weekStart = shift(weekStart, +b.dataset.wk); date = shift(date, +b.dataset.wk); loadState(); return render(); }
     if (b.id === "send") return send(b);
@@ -357,10 +525,11 @@ if (COACH) {
     if (!ready()) { $("app").innerHTML = `<div class="center"><div class="spin"></div>Loading…</div>`; return; }
     const ses = D.sessions[date], lab = (ses&&ses.label)||D.schedule[date]||"";
     const cnt = d => { const s = D.sessions[d]; return s ? `${(logs[d]||[]).length}/${D.players.length}` : ""; };
-    let h = header(ses?ses.title:lab||"No session") + `<div class="tabs">${[["answers","Answers"],["plan","Plan"],["week","Week"],["team","Team & links"]].map(([k,l])=>`<button data-tab="${k}" class="${tab===k?"on":""}">${l}</button>`).join("")}</div>${tab==="team"?"":strip(date,weekStart,null)}</div></header><main class="wrap">`;
-    h += tab==="answers" ? answers() : tab==="plan" ? plan() : tab==="week" ? week() : team();
+    const noStrip = tab==="team" || tab==="analysis";
+    let h = header(tab==="analysis" ? (aP || "Team analysis") : ses?ses.title:lab||"No session") + `<div class="tabs">${[["answers","Answers"],["analysis","Analysis"],["plan","Plan"],["week","Week"],["team","Team & links"]].map(([k,l])=>`<button data-tab="${k}" class="${tab===k?"on":""}">${l}</button>`).join("")}</div>${noStrip?"":strip(date,weekStart,null)}</div></header><main class="wrap">`;
+    h += tab==="answers" ? answers() : tab==="analysis" ? analysis() : tab==="plan" ? plan() : tab==="week" ? week() : team();
     $("app").innerHTML = h + "</main>";
-    if (tab!=="team") document.querySelectorAll(".dy").forEach(b => { const c = cnt(b.dataset.day); if (c) b.querySelector("i").textContent = c; });
+    if (!noStrip) document.querySelectorAll(".dy").forEach(b => { const c = cnt(b.dataset.day); if (c) b.querySelector("i").textContent = c; });
   }
   function answers(){
     const ses = D.sessions[date], R = (logs[date]||[]).slice(), got = new Set(R.map(r=>r.player)), miss = D.players.filter(p=>!got.has(p));
@@ -416,6 +585,86 @@ if (COACH) {
       <section class="sec"><h2>Coaches</h2><p class="sub">Google accounts that can open this coach view (one per line). ${esc(OWNER)} always has access.</p><textarea id="clist" rows="3">${esc(coaches.join("\n"))}</textarea><div class="row"><button class="go dark" data-a="savecoaches">Save coaches</button></div></section>
       ${Object.keys(D.sessions).length?"":`<section class="sec"><h2>Start</h2><p class="sub">Load the off-season plan (weeks 3–8 calendar, week 5 sessions with each player’s weights and running speeds).</p><button class="go" data-a="seed">Load off-season plan</button></section>`}`;
   }
+  /* ---------- analysis (coach) ---------- */
+  let aDays = 28, aLogs = null, aFrom = null, aP = null, aBusy = false; const aRep = {}, aDraft = {};
+  const aRange = () => [aDays ? shift(TODAY, -aDays + 1) : (Object.keys(D.sessions).sort()[0] || shift(TODAY, -365)), TODAY];
+  const stampNow = () => { const n = new Date(); return `${nice(iso(n))} ${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`; };
+  async function loadA(force) {
+    const [from] = aRange(); if (aBusy || (!force && aLogs && aFrom && aFrom <= from)) return;
+    aBusy = true;
+    try { const q = aDays ? fs.query(fs.collection(db, "logs"), fs.where("date", ">=", from)) : fs.collection(db, "logs");
+      const s = await fs.getDocs(q); const L = []; s.forEach(d => L.push(d.data())); aLogs = L; aFrom = from; }
+    catch (e) { toast("Couldn’t load answers: " + e.message); aLogs = aLogs || []; }
+    aBusy = false; if (tab === "analysis") render();
+  }
+  const aPend = new Set();
+  async function loadRep(p) {
+    if (aRep[p] !== undefined || aPend.has(p)) return; aPend.add(p);
+    try { if (keys === null) await loadKeys(); const k = keys[p]; if (!k) { aRep[p] = null; aPend.delete(p); return render(); }
+      const s = await fs.getDoc(fs.doc(db, "reports", `${p}_${k}`)); aRep[p] = s.data() || null; }
+    catch (e) { aRep[p] = null; }
+    aPend.delete(p); if (tab === "analysis" && aP === p) render();
+  }
+  function analysis() {
+    if (!aLogs) { loadA(); return `<div class="center"><div class="spin"></div>Loading answers…</div>`; }
+    const [from, to] = aRange();
+    const per = `<div class="row" style="margin-top:12px;align-items:center">${aP ? `<button class="sm" data-a="aback">‹ All</button>` : ""}${[[14, "2 wk"], [28, "4 wk"], [56, "8 wk"], [0, "All"]].map(([d, l]) => `<button class="sm ${aDays === d ? "on" : ""}" data-adays="${d}">${l}</button>`).join("")}<button class="sm" data-a="areload" title="Refresh" aria-label="Refresh">↻</button>${aP ? "" : `<button class="sm" data-a="csv">CSV</button>`}</div>`;
+    if (aP) return per + playerA(from, to);
+    const rows = D.players.map(p => analyze(p, aLogs, from, to));
+    const sev = R => R.flags.some(f => f.s === "bad") ? 0 : R.flags.some(f => f.s === "warn") ? 1 : R.done ? 2 : 3;
+    rows.sort((a, b) => sev(a) - sev(b) || a.p.localeCompare(b.p));
+    const wk7 = shift(TODAY, -6), active = new Set(aLogs.filter(l => l.date >= wk7 && D.players.includes(l.player)).map(l => l.player)).size;
+    const comp = avg(rows.filter(r => r.planned).map(r => r.compliance)), red = rows.filter(r => sev(r) === 0).length;
+    const dots = R => { const b = R.flags.filter(f => f.s === "bad").length, w = R.flags.filter(f => f.s === "warn").length, g = R.good.length;
+      return `${b ? `<span class="dot" style="background:var(--bad)">${b}</span> ` : ""}${w ? `<span class="dot" style="background:#d08a1c">${w}</span> ` : ""}${g ? `<span class="dot" style="background:var(--ok)">▲${g}</span>` : ""}${!b && !w && !g ? `<span class="sub">–</span>` : ""}`; };
+    return per + `<section class="sec"><div class="tiles"><div class="tile"><b>${active}/${D.players.length}</b><small>logged in last 7 days</small></div><div class="tile ${comp != null && comp < 75 ? "bad" : ""}"><b>${comp != null ? Math.round(comp) + "%" : "–"}</b><small>sessions logged</small></div><div class="tile ${red ? "bad" : ""}"><b>${red}</b><small>players with pain / high soreness</small></div><div class="tile"><b>${r1(avg(rows.map(r => r.srpe))) ?? "–"}</b><small>avg session RPE</small></div></div></section>
+      <section class="sec"><h2>Players</h2><p class="sub">Tap a player for the full analysis. Red = pain or high soreness, orange = something to check, green = progress. ${esc(nice(from))} – ${esc(nice(to))}.</p>
+      <div class="scroll"><table class="tbl tt"><tr><th>Player</th><th class="r">Logged</th><th class="r">Sore</th><th class="r">Load</th><th>Flags</th></tr>
+      ${rows.map(R => `<tr data-ap="${esc(R.p)}"><td><b>${esc(R.p)}</b>${R.lastDate ? `<br><small class="sub">last ${esc(shortD(R.lastDate))}</small>` : ""}</td><td class="r">${R.planned ? `${R.done}/${R.planned}` : R.done}</td><td class="r">${R.lastSore != null ? `<span class="dot" style="background:${hue(R.lastSore, 10)}">${R.lastSore}</span>` : "–"}</td><td class="r">${R.acwr != null ? `${R.acwr}×` : "–"}</td><td style="white-space:nowrap">${dots(R)}</td></tr>`).join("")}</table></div>
+      <p class="sub" style="margin:8px 0 0">Load = this week compared with the player’s usual week (1.0× = normal, above 1.3× = spike).</p></section>`;
+  }
+  function playerA(from, to) {
+    const R = analyze(aP, aLogs, from, to), rep = aRep[aP];
+    if (rep === undefined) loadRep(aP);
+    const comment = `<section class="sec"><h2>Feedback for ${esc(aP)}</h2><p class="sub">When you tap Share, ${esc(aP)} sees this analysis and your note under “My progress”.</p>
+      <textarea id="acom" rows="5" placeholder="e.g. Great consistency – squat up 6%. Calf: tell me if it still hurts on Monday.">${esc(aDraft[aP] ?? (rep && rep.comment) ?? "")}</textarea>
+      <div class="row"><button class="sm" data-a="aidraft">✨ Draft with AI</button><button class="go" data-a="share" style="flex:1;min-height:42px">Share with ${esc(aP)}</button></div>
+      <p class="sub" style="margin:8px 0 0">${rep === undefined ? "Checking what was shared…" : rep ? `Last shared ${esc(rep.shared)} · ${esc(nice(rep.from))} – ${esc(nice(rep.to))}` : "Nothing shared with this player yet."}</p></section>`;
+    return reportHTML(R, { comment });
+  }
+  async function shareA(b) {
+    const [from, to] = aRange(), p = aP; if (keys === null) await loadKeys();
+    const k = keys[p]; if (!k) return toast(`${p} has no personal link yet – make one under Team & links`);
+    const comment = ($("acom") ? $("acom").value : aDraft[p] || "").trim();
+    const docv = JSON.parse(JSON.stringify({ ...analyze(p, aLogs, from, to), comment, shared: stampNow(), by: user.email }));
+    b.disabled = true; b.textContent = "Sharing…";
+    try { await fs.setDoc(fs.doc(db, "reports", `${p}_${k}`), docv); aRep[p] = docv; delete aDraft[p]; toast(`Shared – ${p} sees it under My progress`); }
+    catch (e) { toast("Couldn’t share: " + e.message); }
+    render();
+  }
+  async function aiDraft(b) {
+    const [from, to] = aRange(), R = analyze(aP, aLogs, from, to);
+    if (!R.done) return toast("No answers in this period yet");
+    const facts = { player: R.p, period: `${R.from} to ${R.to}`, sessions: `${R.done}/${R.planned}`, avgSessionRPE: R.srpe, avgSoreness: R.sore, loadVsUsual: R.acwr,
+      watch: R.flags.map(f => f.t), progress: R.good, lifts: R.lifts.filter(x => x.kg).map(x => ({ name: x.name, lastKg: x.last, reps: x.lastR, changePct: x.change, target: x.target, status: x.status })),
+      runs: R.runs.map(r => ({ day: r.d, kmh: r.v, target: r.lo != null ? `${r.lo}-${r.hi}` : null, rpe: r.rpe, status: r.status })), pain: R.pain, playerNotes: R.notes };
+    const prompt = `You are a football (soccer) strength & conditioning coach writing short feedback to one of your players about their off-season training log. Use only these facts:\n${JSON.stringify(facts)}\n\nWrite 4–6 short sentences in plain, friendly English, speaking directly to the player ("you"). Start with what went well (use the numbers), then 1–2 things to watch, then one concrete thing to do next week. If there is pain, ask them to tell the coach/physio. No greeting line, no sign-off, no markdown.`;
+    b.disabled = true; b.textContent = "Writing…";
+    try { const aim = await import(`${base}/firebase-ai.js`), ai = aim.getAI(app, { backend: new aim.GoogleAIBackend() }); let txt = "", err;
+      for (const m of ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-flash-lite"]) { try { txt = (await aim.getGenerativeModel(ai, { model: m, generationConfig: { temperature: 0.4 } }, { timeout: 60000 }).generateContent(prompt)).response.text().trim(); break; } catch (e) { err = e; await new Promise(r => setTimeout(r, 2500)); } }
+      if (!txt) throw err; aDraft[aP] = txt; if ($("acom")) $("acom").value = txt; toast("Draft ready – edit it before sharing"); }
+    catch (e) { toast("AI is busy – try again in a minute"); }
+    b.disabled = false; b.textContent = "✨ Draft with AI";
+  }
+  function csv() {
+    const [from, to] = aRange(), L = aLogs.filter(l => l.date >= from && l.date <= to).sort((a, b) => a.date.localeCompare(b.date) || a.player.localeCompare(b.player));
+    const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [["Date", "Player", "Soreness", "Session RPE", "Run km/h", "Run RPE", "Run HR", "Run option", "Pain", "Note", "Exercises"]];
+    L.forEach(l => rows.push([l.date, l.player, l.soreness, l.srpe, l.run?.speed, l.run?.rpe, l.run?.hr, l.run?.option, (l.pain || []).join("; "), l.note,
+      Object.values(l.items || {}).map(it => it.sets ? `${it.name}: ${it.text || ""}${it.rir != null ? ` (RIR ${it.rir})` : ""}` : `${it.name}: ${it.done ? "done" : "–"}`).join(" | ")]));
+    const blob = new Blob(["﻿" + rows.map(r => r.map(q).join(",")).join("\n")], { type: "text/csv" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `kalju-training-${from}-to-${to}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
   /* ---------- plan editor ---------- */
   function plan(){
     const others = Object.keys(D.sessions).filter(d=>d!==date).sort().reverse();
@@ -470,9 +719,16 @@ if (COACH) {
     try { await fs.setDoc(fs.doc(db,"sessions",date), s); dirty = false; toast("Published ✓"); render(); } catch(e) { toast("Couldn’t save: "+e.message); }
   }
   document.addEventListener("click", async ev => {
+    const tr = ev.target.closest("tr[data-ap]"); if (tr) { aP = tr.dataset.ap; window.scrollTo(0,0); return render(); }
     const b = ev.target.closest("button"); if (!b || b.closest("#dlg")) return;
     const a = b.dataset.a;
     if (a==="in") return signin();
+    if (b.dataset.adays) { aDays = +b.dataset.adays; loadA(); return render(); }
+    if (a==="aback") { aP = null; return render(); }
+    if (a==="areload") { if (aP) delete aRep[aP]; loadA(true); return toast("Refreshing…"); }
+    if (a==="csv") return csv();
+    if (a==="share") return shareA(b);
+    if (a==="aidraft") return aiDraft(b);
     if (a==="out") { $("sheet").innerHTML = `<h2>Signed in</h2><p class="sub">${esc(user.email)}</p><p class="sub">You stay signed in on this device until you sign out.</p><div class="btns"><button data-x="close">Close</button><button class="pri" data-signout="1">Sign out</button></div>`; $("dlg").classList.add("open"); return; }
     if (b.dataset.tab) { tab = b.dataset.tab; return render(); }
     if (b.dataset.day || b.dataset.wk) {
@@ -514,6 +770,7 @@ if (COACH) {
     mark(); render();
   });
   const confirm2 = () => { toast("Unsaved changes – tap Publish first"); return false; };
+  document.addEventListener("input", ev => { if (ev.target.id==="acom" && aP) aDraft[aP] = ev.target.value; });
   document.addEventListener("input", ev => { const t = ev.target; if (!P || tab!=="plan") return;
     if (t.dataset.pf) { P[t.dataset.pf] = t.value; return mark(); }
     if (t.dataset.rf) { P.run[t.dataset.rf] = t.dataset.rf==="rows" ? t.value.split("\n").map(l=>l.trim()).filter(Boolean) : t.value; return mark(); }
