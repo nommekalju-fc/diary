@@ -527,8 +527,12 @@ Rules:
       const b64 = await new Promise((ok,no)=>{ const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(f); });
       const aim = await import(`${base}/firebase-ai.js`);
       const ai = aim.getAI(app, { backend: new aim.GoogleAIBackend() });
-      const model = aim.getGenerativeModel(ai, { model: "gemini-2.5-flash", generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 60000 } });
-      const res = await model.generateContent([{ inlineData: { mimeType: "application/pdf", data: b64 } }, { text: PROMPT(from, to) }]);
+      const parts = [{ inlineData: { mimeType: "application/pdf", data: b64 } }, { text: PROMPT(from, to) }];
+      let res, err;
+      for (const m of ["gemini-3.5-flash", "gemini-3.5-flash-lite"]) {
+        try { res = await aim.getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: "application/json", temperature: 0 } }).generateContent(parts); break; }
+        catch(e) { err = e; console.warn(m, e); } }
+      if (!res) throw err;
       const txt = res.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
       IMP = normalize(JSON.parse(txt), from, to); showImport();
     } catch(e) { console.error(e); toast("Couldn’t read the PDF: " + (e.message || e)); }
